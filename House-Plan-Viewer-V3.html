@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>House Plan (Version 3: Baithak &amp; Pardah) — Chishtian Road, Hasilpur</title>
+<style>
+  :root {
+    --navy: #0f172a;
+    --amber: #b45309;
+    --amber-bright: #f59e0b;
+    --teal: #0f766e;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1e293b;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header {
+    background: var(--navy); color: #fff; padding: 18px 28px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    border-bottom: 3px solid var(--amber-bright);
+  }
+  header h1 { font-size: 1.25rem; font-weight: 700; color: #fcd34d; }
+  header p { font-size: 0.85rem; color: #cbd5e1; margin-top: 2px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { background: rgba(255,255,255,0.1); border: 1px solid rgba(252,211,77,0.4); color: #fef3c7; font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+  .toolbar {
+    background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 28px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab-btn {
+    border: 1px solid var(--border); background: #f8fafc; color: var(--text);
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.15s ease;
+  }
+  .tab-btn:hover { background: #fef3c7; border-color: #f59e0b; }
+  .tab-btn.active { background: var(--amber); color: #fff; border-color: var(--amber); }
+  .tab-btn.render-tab { border-color: #0284c7; background: #f0f9ff; color: #0369a1; }
+  .tab-btn.render-tab.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+  .zoom-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .zoom-btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 6px 11px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.84rem; }
+  .walkthrough-link { background: #b45309; color: #fff; text-decoration: none; padding: 7px 14px; border-radius: 6px; font-size: 0.84rem; font-weight: 700; }
+  .walkthrough-link:hover { background: #92400e; }
+  .pdf-link { background: #1d4ed8; color: #fff; text-decoration: none; padding: 7px 14px; border-radius: 6px; font-size: 0.84rem; font-weight: 600; }
+  .ver-link { background: #475569; color: #fff; text-decoration: none; padding: 7px 11px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; }
+  .ver-link:hover { background: #334155; }
+  main { max-width: 1520px; margin: 20px auto; padding: 0 20px 40px; }
+  .viewer-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(15,23,42,0.06); }
+  .sheet-header { padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .sheet-header h2 { font-size: 1rem; color: var(--navy); }
+  .sheet-header span { font-size: 0.82rem; color: var(--muted); }
+  .canvas-wrap { overflow: auto; background: #e2e8f0; padding: 16px; text-align: center; max-height: 78vh; }
+  .canvas-wrap img { background: #fff; border-radius: 4px; box-shadow: 0 4px 20px rgba(0,0,0,0.12); width: 100%; height: auto; transition: width 0.15s ease; }
+  .highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-top: 20px; }
+  .info-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .info-card h3 { font-size: 0.94rem; color: var(--amber); margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  .info-card ul { padding-left: 18px; font-size: 0.85rem; color: #334155; }
+  .info-card li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Version 3 — Baithak, Covered Mumty &amp; Audited Baths — Chishtian Road, Hasilpur</h1>
+    <p>50'-0" × 43'-4" • Outward Gates • Wall-Hugging Doors • Guest↔Living Serving Door • East Room + Rain-Proof Mumty • English WC + Basin Audit • 8.40 kW Solar</p>
+  </div>
+  <div class="badges">
+    <span class="badge">East Front: 20'-0" Road</span>
+    <span class="badge">Main &amp; Small Gates Open Outside</span>
+    <span class="badge">All Doors Wall-Hugging</span>
+    <span class="badge">All 3 Baths WC + WB Audited</span>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button class="tab-btn render-tab active" onclick="showSheet(0)">V3 Front Render</button>
+    <button class="tab-btn render-tab" onclick="showSheet(1)">V3 Top / Solar Render</button>
+    <button class="tab-btn render-tab" onclick="showSheet(2)">V3 Side Perspective</button>
+    <button class="tab-btn" onclick="showSheet(3)">V3-01: Ground Floor</button>
+    <button class="tab-btn" onclick="showSheet(4)">V3-02: First Floor</button>
+    <button class="tab-btn" onclick="showSheet(5)">V3-03: Roof &amp; Solar</button>
+    <button class="tab-btn" onclick="showSheet(6)">V3-04: Section &amp; Pardah Specs</button>
+  </div>
+  <div class="zoom-controls">
+    <button class="zoom-btn" onclick="setZoom(zoom - 20)">−</button>
+    <button class="zoom-btn" onclick="setZoom(100)" id="zoomLabel">100%</button>
+    <button class="zoom-btn" onclick="setZoom(zoom + 20)">+</button>
+    <a class="walkthrough-link" href="House-3D-Walkthrough-V3.html">▶ Desktop 3D</a>
+    <a class="walkthrough-link" style="background:#0f766e;" href="House-3D-Walkthrough-V3-Mobile.html">📱 Mobile 3D (iOS/Android)</a>
+    <a class="pdf-link" href="House-Plan-V3-Baithak-Pardah.pdf" target="_blank">V3 4-Sheet PDF</a>
+    <a class="ver-link" href="../House-Plan-Viewer.html">Version 1</a>
+    <a class="ver-link" href="../Version-2-One-Bed-Each-Floor/House-Plan-Viewer-V2.html">Version 2</a>
+  </div>
+</div>
+
+<main>
+  <div class="viewer-card">
+    <div class="sheet-header">
+      <h2 id="sheetTitle">Version 3 Front Elevation Render (East 20'-0" Road)</h2>
+      <span id="sheetDesc">2-Storey Left (South) Wing, 6'-6" FF Open Terrace Privacy Screen, 9'-0" Security Wall + Rods &amp; Elevated South-Wing Solar Pergola</span>
+    </div>
+    <div class="canvas-wrap">
+      <img id="sheetImg" src="Render-V3-01-Front-Elevation.jpg" alt="Version 3 Architectural Sheet" />
+    </div>
+  </div>
+
+  <div class="highlights">
+    <div class="info-card">
+      <h3>Ground Floor (Rev 2) — Bi-Fold Gate, Serving Door &amp; Bed 2 Flow</h3>
+      <ul>
+        <li><strong>Enlarged Guest Room (12'-6" × 13'-6", 169 sf) &amp; Living (12'-6" × 22'-6", 281 sf):</strong> Now share a <strong>4'-3" wall</strong> with a <strong>3'-0" lockable internal serving door (D2*)</strong> right beside Kitchen + opaque Tea Hatch!</li>
+        <li><strong>Outward Main &amp; Small Gates:</strong> BOTH the 12'-0" double-leaf Main Car Gate and 3'-6" Small Gate swing <strong>outside</strong> toward the East road — keeping 100% of the Car Porch clear with zero gate overlap!</li>
+        <li><strong>Wall-Hugging Corner Doors:</strong> Every interior, porch, bath, store, Mumty &amp; OTS door sits at a corner jamb so its open leaf lies <strong>flat against an adjacent wall</strong> (never mid-room)!</li>
+        <li><strong>Revised Bedroom 2 (10'-9" × 14'-0") &amp; Store (5'-1.5" × 6'-1.5"):</strong> Store door (D3) now opens from Bedroom 2 (solid 9" East wall); added <strong>3'-0" Porch Door (D2)</strong>; moved Living Room door to the <strong>West side</strong>!</li>
+        <li><strong>SW OTS Access (5'-0" × 5'-0"):</strong> Lockable 2'-4" outward maintenance door (D4) + floor drain directly from Bed 1 for easy sweeping &amp; AC-3 servicing.</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>First Floor (Rev 2) — Covered Stair Mumty &amp; East Partial Room</h3>
+      <ul>
+        <li><strong>Rain-Proof Covered Stair Mumty (5'-9" × 17'-10"):</strong> Encloses the entire upper stair flight &amp; West landing up to NW FF Bath with a 3'-6" lockable terrace door — monsoon rain never hits the porch!</li>
+        <li><strong>East Partial Room (8'-6" × 9'-6", Study / Prayer / Store):</strong> Built cleanly over the lower stair steps (≥7'-4" clear headroom below) balancing the East elevation!</li>
+        <li><strong>South Wing (12'-6" wide) + ~645 sf Private Open Terrace:</strong> FF Bed 2 (13'-6"), FF Kitchen (8'-9"), FF Bed 1 (13'-6") cross-ventilated between 5'-0" South O.T.S. and the shaded Open Terrace (6'-6" East privacy screen).</li>
+        <li><strong>0% Solar Shadow Guarantee:</strong> The entire North band (East Room + Mumty + NW Bath + 1,200G Tank) sits 21'+ North of the South Wing Solar Roof!</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>True-Scale English Commode + Basin Audit (All 3 Baths)</h3>
+      <ul>
+        <li><strong>GF Dual Bath 1 (Revised to 5'-0" × 7'-9"):</strong> Wash Basin (East), English WC (Mid, <strong>32" knee room</strong>), Shower (West, 5'-0"×2'-9") on one South wet wall; Guest door swings flat on North wall (38" clear); Bed 1 door swings out into Bed 1!</li>
+        <li><strong>GF Attached Bath 2 (Widened to 5'-1.5" × 7'-6"):</strong> Shifted partition 6" South so English WC gets <strong>33.5" knee room</strong> and inward 2'-4" door clears the Wash Basin by <strong>15.5"</strong>!</li>
+        <li><strong>FF Common Bath (5'-9" × 7'-6"):</strong> Stacked over GF Bath 2 with <strong>41" WC knee room</strong>, <strong>21" door-to-basin clearance</strong> &amp; 5'-6"×2'-6" shower!</li>
+        <li><strong>8.40 kW True-South Solar (14 × 600W):</strong> Elevated 28° pergola atop the 2-storey South Wing — 100% shadow-free year-round!</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<script>
+  const sheets = [
+    { title: "Version 3 Front Elevation Render (East 20'-0\" Road)", desc: "2-Storey Left (South) Wing, 6'-6\" FF Open Terrace Privacy Screen, 9'-0\" Security Wall + Rods & Elevated South-Wing Solar Pergola (artistic visual; see CAD & 3D for exact gate/panel counts)", img: "Render-V3-01-Front-Elevation.jpg" },
+    { title: "Version 3 Top / Aerial Solar Roof Render", desc: "Bird's-eye architectural view showing 2-Storey South Wing, Huge ~780 sf FF Private Open Terrace, NW Bath + Tank & Extended West Rear Courtyard", img: "Render-V3-02-Top-Aerial-Solar.jpg" },
+    { title: "Version 3 3/4 Side-Front Perspective Render", desc: "Eye-level street perspective highlighting 9'-0\" Security Wall + Rods, 6'-6\" FF Terrace Privacy Screen, South 2-Storey Wing & Solar Pergola", img: "Render-V3-03-Side-Perspective.jpg" },
+    { title: "Sheet V3-01 (Rev 2): Ground Floor Plan — Bi-Fold Gate, Serving Door & Bath Audit", desc: "Enlarged Guest (13'-6\") + 3'-0\" Serving Door to Living (22'-6\"), 12' Bi-Fold Gate, Bed 2 Porch/West/Store Doors, SW OTS Door D4 & True-Scale WC+WB Baths", img: "01-V3-Ground-Floor-Plan.png" },
+    { title: "Sheet V3-02 (Rev 2): First Floor Plan — East Partial Room, Covered Mumty & FF Bath", desc: "Rain-Proof Covered Stair Mumty (5'-9\"×17'-10\"), East Partial Room (8'-6\"×9'-6\"), South Wing (2 Beds+Kit), ~645 sf Private Open Terrace & Audited FF Bath", img: "02-V3-First-Floor-Plan.png" },
+    { title: "Sheet V3-03 (Rev 2): Roof & Zero-Shadow 8.40 kW South Solar Plan", desc: "14 × 600W Bifacial Panels (2×7) facing True South (←) at 28° atop South Wing + Continuous North Band Roof (East Room + Mumty + 1,200G Tank = 0% Shade!)", img: "03-V3-Roof-Solar-Plan.png" },
+    { title: "Sheet V3-04 (Rev 2): Section, Revision Audit & Washroom Ergonomics", desc: "South-to-North Section proving 0% Shadow from Covered North Mumty + Complete Schedule of All 8 Practical Revisions & WC/Basin Clearances", img: "04-V3-Section-Pardah-Specs.png" }
+  ];
+  let zoom = 100;
+  function showSheet(idx) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    document.getElementById('sheetTitle').textContent = sheets[idx].title;
+    document.getElementById('sheetDesc').textContent = sheets[idx].desc;
+    document.getElementById('sheetImg').src = sheets[idx].img;
+  }
+  function setZoom(val) {
+    zoom = Math.max(60, Math.min(220, val));
+    document.getElementById('sheetImg').style.width = zoom + '%';
+    document.getElementById('zoomLabel').textContent = zoom + '%';
+  }
+</script>
+</body>
+</html>

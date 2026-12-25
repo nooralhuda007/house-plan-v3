@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interactive 3D Walkthrough (Version 3: Baithak &amp; Pardah) — Chishtian Road, Hasilpur</title>
+<style>
+  :root {
+    --navy: rgba(15, 23, 42, 0.90);
+    --panel: rgba(15, 23, 42, 0.85);
+    --border: rgba(148, 163, 184, 0.25);
+    --amber: #f59e0b;
+    --accent: #38bdf8;
+    --text: #f8fafc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a; color: var(--text); user-select: none;
+  }
+  #canvas-container { width: 100%; height: 100%; position: relative; }
+  canvas { display: block; }
+
+  .topbar {
+    position: fixed; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    pointer-events: none; z-index: 20;
+  }
+  .brand {
+    pointer-events: auto; background: var(--navy); backdrop-filter: blur(10px);
+    border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 12px;
+    padding: 10px 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .brand h1 { font-size: 0.96rem; font-weight: 700; color: #fcd34d; }
+  .brand p { font-size: 0.73rem; color: #cbd5e1; margin-top: 2px; }
+
+  .mode-bar {
+    pointer-events: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+    background: var(--navy); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 12px; padding: 6px 8px;
+  }
+  .btn {
+    border: 1px solid rgba(148,163,184,0.28); background: rgba(30, 41, 59, 0.85);
+    color: var(--text); padding: 6px 11px; border-radius: 8px;
+    font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { background: rgba(245, 158, 11, 0.22); border-color: var(--amber); }
+  .btn.active { background: #b45309; border-color: #fbbf24; color: #fff; }
+  .btn.teal.active { background: #0d9488; border-color: #2dd4bf; }
+
+  .sidebar {
+    position: fixed; top: 82px; left: 12px; bottom: 12px; width: 254px;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; overflow-y: auto; z-index: 20;
+    display: flex; flex-direction: column; gap: 11px; transition: transform 0.2s ease;
+  }
+  .sidebar.collapsed { transform: translateX(-272px); }
+  .sec-title {
+    font-size: 0.67rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: #fcd34d; margin-bottom: 5px;
+    border-bottom: 1px solid rgba(148,163,184,0.18); padding-bottom: 4px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .grid-1 { display: grid; grid-template-columns: 1fr; gap: 5px; }
+  .room-btn { text-align: left; justify-content: flex-start; padding: 6px 9px; font-size: 0.73rem; }
+  .slider-row { display: flex; flex-direction: column; gap: 4px; }
+  .slider-row label { font-size: 0.72rem; color: #cbd5e1; display: flex; justify-content: space-between; }
+  .slider-row input[type=range] { width: 100%; accent-color: #f59e0b; cursor: pointer; }
+
+  .hud-bottom {
+    position: fixed; bottom: 12px; left: 278px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+    pointer-events: none; z-index: 18;
+  }
+  .help-pill {
+    pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 13px; font-size: 0.73rem; color: #cbd5e1; max-width: 520px; line-height: 1.45;
+  }
+  .help-pill strong { color: #fff; }
+  .minimap-box {
+    pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center;
+  }
+  .minimap-box .mm-title { font-size: 0.67rem; font-weight: 700; color: #fcd34d; margin-bottom: 4px; text-transform: uppercase; }
+  #minimap { border-radius: 5px; background: #0f172a; border: 1px solid rgba(148,163,184,0.3); }
+
+  #room-banner {
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 999px;
+    padding: 6px 18px; font-size: 0.81rem; font-weight: 600; color: #fef3c7;
+    pointer-events: none; z-index: 20;
+  }
+  #loading {
+    position: fixed; inset: 0; background: #0f172a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 100; gap: 12px; color: #e2e8f0;
+  }
+  .spinner {
+    width: 38px; height: 38px; border: 3px solid rgba(251,191,36,0.25);
+    border-top-color: #f59e0b; border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div id="loading-msg">Building Version 3 3D Baithak &amp; Pardah House (50'-0" × 43'-4", 780 sf Terrace + South Solar)...</div>
+</div>
+
+<div id="canvas-container"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>3D Walkthrough (Version 3 — Baithak / Pardah Edition)</h1>
+    <p>50'-0" × 43'-4" • Outward Gates • Wall-Hugging Doors • Covered North Mumty + East Room • Audited Baths (WC+WB) • 8.40 kW South Solar</p>
+  </div>
+  <div class="mode-bar">
+    <button class="btn active" id="btn-orbit" onclick="setNavMode('orbit')">Orbit / Dollhouse</button>
+    <button class="btn" id="btn-walk" onclick="setNavMode('walk')">Walkthrough (WASD)</button>
+    <button class="btn" id="btn-tour" onclick="toggleTour()">▶ Guided 3D Tour</button>
+    <button class="btn teal active" id="btn-vent" onclick="toggleVent()">Airflow Arrows</button>
+    <button class="btn active" id="btn-shades" onclick="toggleShades()">Fibre Shades</button>
+    <button class="btn active" id="btn-neigh" onclick="toggleNeighbors()">Neighbors</button>
+    <button class="btn" onclick="toggleSidebar()">☰ Panel</button>
+    <a class="btn" href="House-3D-Walkthrough-V3-Mobile.html">📱 Mobile 3D</a>
+    <a class="btn" href="House-Plan-Viewer-V3.html">V3 Plans &amp; Renders</a>
+  </div>
+</div>
+
+<div id="room-banner">Version 3 Exterior — East Front Elevation (2-Storey South Wing + Open Terrace)</div>
+
+<div class="sidebar" id="sidebar">
+  <div>
+    <div class="sec-title">Floor Cutaway / Dollhouse</div>
+    <div class="grid-2">
+      <button class="btn active" id="sl-all" onclick="setSlice('all')">Full Building</button>
+      <button class="btn" id="sl-gf" onclick="setSlice('gf')">Ground Floor</button>
+      <button class="btn" id="sl-ff" onclick="setSlice('ff')">First Floor</button>
+      <button class="btn" id="sl-roof" onclick="setSlice('roof')">Solar Roof</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Exterior Views</div>
+    <div class="grid-2">
+      <button class="btn room-btn" onclick="goPreset('ext_front')">Front Elevation</button>
+      <button class="btn room-btn" onclick="goPreset('ext_side')">3/4 Side View</button>
+      <button class="btn room-btn" onclick="goPreset('ext_top')">Top / Aerial</button>
+      <button class="btn room-btn" onclick="goPreset('ext_south')">South Laundry Pass</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Ground Floor (Pardah Zones)</div>
+    <div class="grid-2">
+      <button class="btn room-btn" onclick="goPreset('gf_guest')">Guest (Baithak)</button>
+      <button class="btn room-btn" onclick="goPreset('gf_porch')">Car Porch &amp; Gate</button>
+      <button class="btn room-btn" onclick="goPreset('gf_living')">Private Living</button>
+      <button class="btn room-btn" onclick="goPreset('gf_kitchen')">Kitchen &amp; Hatch</button>
+      <button class="btn room-btn" onclick="goPreset('gf_bed1')">Bed 1 + Bath 1</button>
+      <button class="btn room-btn" onclick="goPreset('gf_bed2')">Bed 2 + Bath 2</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">First Floor (South Wing + North Band)</div>
+    <div class="grid-2">
+      <button class="btn room-btn" onclick="goPreset('ff_terrace')">645 sf Open Area</button>
+      <button class="btn room-btn" onclick="goPreset('ff_east')">East Partial Room</button>
+      <button class="btn room-btn" onclick="goPreset('ff_bed2')">FF Bed 2 (Front)</button>
+      <button class="btn room-btn" onclick="goPreset('ff_kitchen')">FF Kitchen</button>
+      <button class="btn room-btn" onclick="goPreset('ff_bed1')">FF Bed 1 (Rear)</button>
+      <button class="btn room-btn" onclick="goPreset('ff_bath')">Mumty + NW Bath</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Shadow-Free South Solar (8.4 kW)</div>
+    <div class="grid-1">
+      <button class="btn room-btn" onclick="goPreset('roof_solar_top')">14 × 600W South Wing Solar Overview</button>
+      <button class="btn room-btn" onclick="goPreset('roof_walk')">Walk Under South Wing Solar Pergola</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">Hasilpur Sun &amp; Shadows</div>
+    <div class="slider-row">
+      <label><span>Time of Day</span><span id="sun-label">10:30 AM</span></label>
+      <input type="range" id="sun-slider" min="7" max="18" step="0.25" value="10.5" oninput="updateSun(parseFloat(this.value))" />
+    </div>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <div class="help-pill" id="help-text">
+    <strong>Orbit Mode:</strong> Left-drag to rotate • Right-drag (or Shift+drag) to pan • Scroll to zoom • Slice floors with <strong>Floor Cutaway</strong> buttons or click <strong>Walkthrough (WASD)</strong> to walk through the Baithak, Living Room, Open Terrace &amp; Solar Roof!
+  </div>
+  <div class="minimap-box">
+    <div class="mm-title" id="mm-floor">V3 Mini-Map — Ground Floor</div>
+    <canvas id="minimap" width="160" height="140"></canvas>
+  </div>
+</div>
+
+<script>
+(function loadThree() {
+  const urls = [
+    "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js",
+    "https://unpkg.com/three@0.128.0/build/three.min.js"
+  ];
+  let idx = 0;
+  function tryNext() {
+    if (idx >= urls.length) {
+      document.getElementById("loading-msg").innerHTML =
+        "Could not load Three.js CDN. Please connect to the internet and refresh to run the interactive 3D walkthrough.";
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = urls[idx++];
+    s.onload = () => initApp();
+    s.onerror = () => tryNext();
+    document.head.appendChild(s);
+  }
+  tryNext();
+})();
+</script>
+
+<script>
+// =========================================================================
+// EXACT VERSION 3 CAD COORDINATES (1 unit = 1 ft; 50'-0" x 43'-4")
+// East (+Z Front Road), West (-Z Rear), South (-X Left), North (+X Right)
+// =========================================================================
+const IN = 1 / 12;
+const PLOT_W = 50.0, PLOT_D = 43.0 + 4 * IN;
+const W9 = 0.75, W4 = 0.375;
+
+const X_SBOUND_IN  = 0.75;
+const X_SSTRIP_END = 5.75;   // 5'-0" South Passage / Laundry / Bath 1
+const X_SWALL_IN   = 6.5;
+const X_L_END      = 19.0;   // 12'-6" South Wing (Guest / Kitchen / Bed 1)
+const X_W1_END     = 19.75;
+const X_C_END      = 32.25;  // 12'-6" Center Bay (Living / Foyer)
+const X_W2_END     = 33.0;
+const X_NORTH_END  = 49.25;  // 16'-3" North Bay
+
+const X_BED2_END   = 43.75;  // 10'-9" Bed 2
+const X_B2W_END    = 44.125; // 5'-1.5" Bath 2 / Store (Widened for WC+WB!)
+const X_STAIR_ST   = 45.75;  // 3'-6" Straight North-wall Stairs
+const X_FF_BATH_ST = 43.5;   // 5'-9" NW FF Bath & Covered Stair Mumty
+const X_FF_ROOM_ST = 40.75;  // 8'-6" East Partial Room (Study/Prayer)
+
+const Y_EBOUND_IN  = 0.75;
+const Y_FOPEN_END  = 0.75 + 46 * IN; // 4.5833 (3'-10" Front Open Lawn)
+const Y_GWALL_IN   = Y_FOPEN_END + W9; // 5.3333
+const Y_GUEST_END  = Y_GWALL_IN + 13.5; // 18.8333 (Enlarged 13'-6" Guest Room!)
+const Y_KWALL_IN   = Y_GUEST_END + W9;  // 19.5833
+const Y_KIT_END    = Y_KWALL_IN + 8.75; // 28.3333 (8'-9" Kitchen)
+const Y_B1WALL_IN  = Y_KIT_END + W9;    // 29.0833
+const Y_WBOUND_IN  = PLOT_D - W9;       // 42.5833
+
+const Y_FOYER_END  = 13.0 + 10 * IN;    // 13.8333 (Foyer ends; 4'-3" shared wall Guest<->Living!)
+const Y_LIV_ST     = Y_FOYER_END + W9;  // 14.5833 (Living Room 12'-6" x 22'-6"!)
+
+const Y_PORCH_END  = 22.0 + 4 * IN;     // 22.3333
+const Y_BED2_ST    = Y_PORCH_END + W9;  // 23.0833
+const Y_RBAY_END   = Y_BED2_ST + 14.0;  // 37.0833
+const Y_RWALL_END  = Y_RBAY_END + W9;   // 37.8333
+
+const Y_BATH1_END  = Y_B1WALL_IN + 7.75;// 36.8333 (Bath 1 = 5'-0" x 7'-9")
+const Y_RSOTS_ST   = Y_BATH1_END + W9;  // 37.5833 (SW OTS = 5'-0" x 5'-0")
+const Y_BATH2_ST   = Y_RBAY_END - 7.5;  // 29.5833
+const Y_STORE_END  = Y_BATH2_ST - W4;
+const Y_EROOM_END  = Y_EBOUND_IN + 9.5; // 10.25 (East Partial Room)
+const Y_MUMTY_ST   = Y_EROOM_END + W9;  // 11.00 (Covered Stair Mumty)
+const Y_MUMTY_END  = Y_BATH2_ST - W9;   // 28.8333
+
+const EL_GF = 1.5, H_FLR = 11.0, SLAB_T = 0.55;
+const EL_FF = EL_GF + H_FLR, EL_ROOF = EL_FF + H_FLR;
+
+function planZ(yPlan) { return PLOT_D - yPlan; }
+
+let scene, camera, renderer, sunLight, hemiLight;
+let grpContext, grpNeighbors, grpGF, grpFF, grpRoof, grpVent, grpShadesGF, grpShadesFF;
+let navMode = 'orbit', currentSlice = 'all', tourActive = false, tourT = 0;
+let ventVisible = true, neighVisible = true, shadesVisible = true;
+let ventParticles = [], tween = null;
+
+const orbit = { target: null, radius: 72, theta: 0.44, phi: 1.16, dragging: false, panning: false, lastX: 0, lastY: 0 };
+const walk  = { pos: null, yaw: 0.0, pitch: -0.04, floorLevel: 0, dragging: false, lastX: 0, lastY: 0, keys: {} };
+
+function makeTex(w, h, fn, rx = 1, ry = 1) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  fn(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  return t;
+}
+
+let MAT = {};
+function initMaterials() {
+  const cladTex = makeTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#7D3E26"; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 22) {
+      ctx.fillStyle = (y % 44 === 0) ? "#8A462C" : "#703620"; ctx.fillRect(0, y, w, 19);
+      ctx.fillStyle = "#4A2112"; ctx.fillRect(0, y + 19, w, 3);
+    }
+  }, 2, 2);
+  const stoneTex = makeTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#DFC79F"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#BFA47A"; ctx.lineWidth = 3;
+    for (let i = 0; i <= w; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+    }
+  }, 5, 5);
+  const floorTex = makeTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#F5F1E8"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#DED8CA"; ctx.lineWidth = 2;
+    for (let i = 0; i <= w; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+    }
+  }, 6, 6);
+  const roofTex = makeTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#C99B78"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#9C7355"; ctx.lineWidth = 2;
+    for (let y = 0; y < h; y += 32) {
+      const off = (y % 64 === 0) ? 0 : 32;
+      for (let x = -32; x < w; x += 64) ctx.strokeRect(x + off, y, 64, 32);
+    }
+  }, 4, 6);
+  const solarTex = makeTex(256, 512, (ctx, w, h) => {
+    ctx.fillStyle = "#0F2963"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#E2E8F0"; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.strokeStyle = "rgba(147,197,253,0.55)"; ctx.lineWidth = 2;
+    for (let x = 10; x < w - 10; x += (w - 20) / 6) { ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, h - 10); ctx.stroke(); }
+    for (let y = 10; y < h - 10; y += (h - 20) / 12) { ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(w - 10, y); ctx.stroke(); }
+  }, 1, 1);
+  const grassTex = makeTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = "#3E7A38"; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 350; i++) {
+      ctx.fillStyle = (i % 2 === 0) ? "#4D8E44" : "#2F642B";
+      ctx.fillRect(Math.random()*w, Math.random()*h, 3, 3);
+    }
+  }, 3, 2);
+
+  const fibreTex = makeTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#EDF4FA"; ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) {
+      ctx.fillStyle = (x % 16 === 0) ? "rgba(180,200,220,0.42)" : "rgba(255,255,255,0.55)";
+      ctx.fillRect(x, 0, 3, h);
+    }
+    ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+  }, 3, 1);
+
+  MAT = {
+    fibre:    new THREE.MeshStandardMaterial({ map: fibreTex, color: 0xF1F7FC, transparent: true, opacity: 0.84, roughness: 0.22, metalness: 0.14, side: THREE.DoubleSide }),
+    fibreBrk: new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.35, metalness: 0.12 }),
+    cream:    new THREE.MeshStandardMaterial({ color: 0xF5E3C3, roughness: 0.78 }),
+    creamIn:  new THREE.MeshStandardMaterial({ color: 0xFAF6EE, roughness: 0.85 }),
+    fascia:   new THREE.MeshStandardMaterial({ color: 0xEAD7B7, roughness: 0.72 }),
+    clad:     new THREE.MeshStandardMaterial({ map: cladTex, roughness: 0.65 }),
+    white:    new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.45 }),
+    steel:    new THREE.MeshStandardMaterial({ color: 0x64748B, metalness: 0.65, roughness: 0.35 }),
+    darkSteel:new THREE.MeshStandardMaterial({ color: 0x1E293B, metalness: 0.55, roughness: 0.4 }),
+    glass:    new THREE.MeshStandardMaterial({ color: 0x7DD3FC, transparent: true, opacity: 0.42, metalness: 0.25, roughness: 0.1 }),
+    wood:     new THREE.MeshStandardMaterial({ color: 0x6B3A1E, roughness: 0.6 }),
+    woodLt:   new THREE.MeshStandardMaterial({ color: 0xB88454, roughness: 0.65 }),
+    stone:    new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.55 }),
+    floor:    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.45 }),
+    wetFloor: new THREE.MeshStandardMaterial({ color: 0xDCEEF8, roughness: 0.35 }),
+    roof:     new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.85 }),
+    grass:    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92 }),
+    road:     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }),
+    solar:    new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.35, roughness: 0.22 }),
+    sofa:     new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.85 }),
+    sofaGuest:new THREE.MeshStandardMaterial({ color: 0xB45309, roughness: 0.82 }),
+    bed:      new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.8 }),
+    blanket:  new THREE.MeshStandardMaterial({ color: 0x3B82F6, roughness: 0.85 }),
+    blanket2: new THREE.MeshStandardMaterial({ color: 0x0D9488, roughness: 0.85 }),
+    granite:  new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.3 }),
+    carBody:  new THREE.MeshStandardMaterial({ color: 0xD1D5DB, metalness: 0.72, roughness: 0.22 }),
+    neighbor: new THREE.MeshStandardMaterial({ color: 0x94A3B8, transparent: true, opacity: 0.26, roughness: 0.9 }),
+    tank:     new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.45 }),
+    flower:   new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.7 }),
+    foliage:  new THREE.MeshStandardMaterial({ color: 0x15803D, roughness: 0.85 })
+  };
+}
+
+function addBox(parent, x0, x1, yP0, yP1, baseY, h, mat, cast = true, recv = true) {
+  const w = Math.abs(x1 - x0), d = Math.abs(yP1 - yP0);
+  if (w < 0.01 || d < 0.01 || h < 0.01) return null;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set((x0 + x1) / 2, baseY + h / 2, planZ((yP0 + yP1) / 2));
+  m.castShadow = cast; m.receiveShadow = recv; parent.add(m); return m;
+}
+
+function addWallH(parent, x0, x1, yP, thick, baseY, h, openings = [], mat = null) {
+  const m = mat || MAT.cream;
+  const ops = [...openings].sort((u, v) => u.a - v.a);
+  let cur = x0;
+  for (const op of ops) {
+    if (op.a > cur + 0.01) addBox(parent, cur, op.a, yP, yP + thick, baseY, h, m);
+    if (op.sill > 0.01) addBox(parent, op.a, op.b, yP, yP + thick, baseY, op.sill, m);
+    if (h - op.top > 0.01) addBox(parent, op.a, op.b, yP, yP + thick, baseY + op.top, h - op.top, m);
+    if (op.kind === 'win') {
+      addBox(parent, op.a, op.b, yP + thick*0.35, yP + thick*0.65, baseY + op.sill, op.top - op.sill, MAT.glass, false, false);
+      addBox(parent, op.a, op.b, yP + 0.1, yP + thick - 0.1, baseY + op.sill, 0.18, MAT.white, false);
+      addBox(parent, op.a, op.b, yP + 0.1, yP + thick - 0.1, baseY + op.top - 0.18, 0.18, MAT.white, false);
+    } else if (op.kind === 'hatch') {
+      addBox(parent, op.a, op.b, yP + 0.15, yP + thick - 0.15, baseY + op.sill, op.top - op.sill, MAT.wood);
+    } else if (op.kind === 'double_door') {
+      // Symmetric Double-Leaf Entrance Door (DD) opening inward (-Z) cleanly!
+      const hw = (op.b - op.a) / 2 - 0.06, dh = op.top - 0.08, dm = op.wood ? MAT.wood : MAT.woodLt;
+      const pL = new THREE.Group(); pL.position.set(op.a + 0.04, baseY, planZ(yP + thick));
+      const lL = new THREE.Mesh(new THREE.BoxGeometry(0.16, dh, hw), dm); lL.position.set(0.08, dh/2, -hw/2); lL.castShadow = true; pL.add(lL);
+      pL.rotation.y = -0.22; parent.add(pL);
+      const pR = new THREE.Group(); pR.position.set(op.b - 0.04, baseY, planZ(yP + thick));
+      const lR = new THREE.Mesh(new THREE.BoxGeometry(0.16, dh, hw), dm); lR.position.set(-0.08, dh/2, -hw/2); lR.castShadow = true; pR.add(lR);
+      pR.rotation.y = +0.22; parent.add(pR);
+    } else if (op.kind === 'door') {
+      // Exact CAD-matched hinge pivot so every open leaf rests flat against its adjacent corner wall!
+      const dw = (op.b - op.a) - 0.08, dh = op.top - 0.08, dm = op.wood ? MAT.wood : MAT.woodLt;
+      const sw = op.swing || 1;
+      const piv = new THREE.Group();
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.15, dh, dw), dm);
+      leaf.castShadow = true;
+      if (sw === 1) { piv.position.set(op.a + 0.04, baseY, planZ(yP + thick)); leaf.position.set(0.09, dh/2, -dw/2); piv.rotation.y = -0.10; }
+      else if (sw === 2) { piv.position.set(op.b - 0.04, baseY, planZ(yP + thick)); leaf.position.set(-0.09, dh/2, -dw/2); piv.rotation.y = +0.10; }
+      else if (sw === -1) { piv.position.set(op.a + 0.04, baseY, planZ(yP)); leaf.position.set(0.09, dh/2, +dw/2); piv.rotation.y = +0.10; }
+      else { piv.position.set(op.b - 0.04, baseY, planZ(yP)); leaf.position.set(-0.09, dh/2, +dw/2); piv.rotation.y = -0.10; }
+      piv.add(leaf); parent.add(piv);
+    }
+    cur = op.b;
+  }
+  if (x1 > cur + 0.01) addBox(parent, cur, x1, yP, yP + thick, baseY, h, m);
+}
+
+function addWallV(parent, x, thick, yP0, yP1, baseY, h, openings = [], mat = null) {
+  const m = mat || MAT.cream;
+  const ops = [...openings].sort((u, v) => u.a - v.a);
+  let cur = yP0;
+  for (const op of ops) {
+    if (op.a > cur + 0.01) addBox(parent, x, x + thick, cur, op.a, baseY, h, m);
+    if (op.sill > 0.01) addBox(parent, x, x + thick, op.a, op.b, baseY, op.sill, m);
+    if (h - op.top > 0.01) addBox(parent, x, x + thick, op.a, op.b, baseY + op.top, h - op.top, m);
+    if (op.kind === 'win') {
+      addBox(parent, x + thick*0.35, x + thick*0.65, op.a, op.b, baseY + op.sill, op.top - op.sill, MAT.glass, false, false);
+      addBox(parent, x + 0.1, x + thick - 0.1, op.a, op.b, baseY + op.sill, 0.18, MAT.white, false);
+      addBox(parent, x + 0.1, x + thick - 0.1, op.a, op.b, baseY + op.top - 0.18, 0.18, MAT.white, false);
+    } else if (op.kind === 'door') {
+      // Exact CAD-matched hinge pivot so every open leaf rests flat against its adjacent corner wall!
+      const dw = (op.b - op.a) - 0.08, dh = op.top - 0.08, dm = op.wood ? MAT.wood : MAT.woodLt;
+      const sw = op.swing || 1;
+      const piv = new THREE.Group();
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.15), dm);
+      leaf.castShadow = true;
+      if (sw === 1) { piv.position.set(x + thick, baseY, planZ(op.a + 0.04)); leaf.position.set(+dw/2, dh/2, -0.09); piv.rotation.y = +0.10; }
+      else if (sw === 2) { piv.position.set(x + thick, baseY, planZ(op.b - 0.04)); leaf.position.set(+dw/2, dh/2, +0.09); piv.rotation.y = -0.10; }
+      else if (sw === -1) { piv.position.set(x, baseY, planZ(op.a + 0.04)); leaf.position.set(-dw/2, dh/2, -0.09); piv.rotation.y = -0.10; }
+      else { piv.position.set(x, baseY, planZ(op.b - 0.04)); leaf.position.set(-dw/2, dh/2, +0.09); piv.rotation.y = +0.10; }
+      piv.add(leaf); parent.add(piv);
+    }
+    cur = op.b;
+  }
+  if (yP1 > cur + 0.01) addBox(parent, x, x + thick, cur, yP1, baseY, h, m);
+}
+
+function addSecurityRods(parent, x0, x1, yP0, yP1, baseY, h = 2.0) {
+  const isH = Math.abs(x1 - x0) >= Math.abs(yP1 - yP0);
+  if (isH) {
+    const ym = (yP0 + yP1) / 2;
+    addBox(parent, x0, x1, ym - 0.06, ym + 0.06, baseY + 0.25, 0.09, MAT.darkSteel, false);
+    addBox(parent, x0, x1, ym - 0.06, ym + 0.06, baseY + h - 0.35, 0.09, MAT.darkSteel, false);
+    for (let rx = x0 + 0.3; rx <= x1 - 0.2; rx += 0.65) addBox(parent, rx - 0.04, rx + 0.04, ym - 0.04, ym + 0.04, baseY, h, MAT.darkSteel, false);
+  } else {
+    const xm = (x0 + x1) / 2;
+    addBox(parent, xm - 0.06, xm + 0.06, yP0, yP1, baseY + 0.25, 0.09, MAT.darkSteel, false);
+    addBox(parent, xm - 0.06, xm + 0.06, yP0, yP1, baseY + h - 0.35, 0.09, MAT.darkSteel, false);
+    for (let ry = yP0 + 0.3; ry <= yP1 - 0.2; ry += 0.65) addBox(parent, xm - 0.04, xm + 0.04, ry - 0.04, ry + 0.04, baseY, h, MAT.darkSteel, false);
+  }
+}
+
+function addSplitAC(parent, ix, iyP, izY, orient, ox, oyP, ozY) {
+  if (orient === 'H') addBox(parent, ix - 1.4, ix + 1.4, iyP - 0.4, iyP + 0.4, izY, 1.0, MAT.white);
+  else addBox(parent, ix - 0.4, ix + 0.4, iyP - 1.4, iyP + 1.4, izY, 1.0, MAT.white);
+  addBox(parent, ox - 1.1, ox + 1.1, oyP - 0.55, oyP + 0.55, ozY, 1.9, MAT.white);
+}
+
+// Curved Translucent Fiberglass / Polycarbonate Window Shade (matching Pakistani awning reference!)
+// wallType: 'H' (spans X; dir=+1 East/+Z, dir=-1 West/-Z) | 'V' (spans Z; dir=-1 South/-X, dir=+1 North/+X)
+function addFibreShade(parent, wallType, cx, cyP, headY, width, dir, proj = 2.6, drop = 1.05) {
+  const g = new THREE.Group();
+  const wTotal = width + 0.65; // Slight overhang past both window jambs
+  const segs = 7;
+  // Curved polycarbonate canopy segments arching smoothly outward & downward
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs, t1 = (i + 1) / segs;
+    const o0 = t0 * proj, o1 = t1 * proj;
+    const y0 = 0.55 - drop * t0 * t0, y1 = 0.55 - drop * t1 * t1;
+    const segLen = Math.hypot(o1 - o0, y1 - y0) + 0.03;
+    const ang = Math.atan2(y1 - y0, o1 - o0);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(wTotal, 0.07, segLen), MAT.fibre);
+    panel.position.set(0, (y0 + y1) / 2, (o0 + o1) / 2);
+    panel.rotation.x = -ang;
+    panel.castShadow = true; panel.receiveShadow = true;
+    g.add(panel);
+  }
+  // White aluminum rear wall bar, center seam bar & front drip rail
+  const rearBar = new THREE.Mesh(new THREE.BoxGeometry(wTotal + 0.08, 0.14, 0.14), MAT.fibreBrk);
+  rearBar.position.set(0, 0.55, 0.05); g.add(rearBar);
+  const midBar = new THREE.Mesh(new THREE.BoxGeometry(wTotal + 0.04, 0.09, 0.10), MAT.fibreBrk);
+  midBar.position.set(0, 0.55 - drop * 0.25, proj * 0.5); g.add(midBar);
+  const frontBar = new THREE.Mesh(new THREE.BoxGeometry(wTotal + 0.1, 0.14, 0.14), MAT.fibreBrk);
+  frontBar.position.set(0, 0.55 - drop, proj); g.add(frontBar);
+
+  // Sculpted white curved side brackets (+ center bracket on wide windows >= 5.2 ft)
+  const brkXs = width >= 5.2 ? [-wTotal / 2 + 0.06, 0, wTotal / 2 - 0.06] : [-wTotal / 2 + 0.06, wTotal / 2 - 0.06];
+  brkXs.forEach(bx => {
+    // Wall-mounted vertical flange
+    const flg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.12), MAT.fibreBrk);
+    flg.position.set(bx, 0.14, 0.06); g.add(flg);
+    // Curved top rib following polycarbonate arch + lower support brace
+    for (let i = 0; i < 5; i++) {
+      const t0 = i / 5, t1 = (i + 1) / 5;
+      const o0 = t0 * proj, o1 = t1 * proj;
+      const y0 = 0.50 - drop * t0 * t0, y1 = 0.50 - drop * t1 * t1;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, Math.hypot(o1 - o0, y1 - y0) + 0.03), MAT.fibreBrk);
+      rib.position.set(bx, (y0 + y1) / 2, (o0 + o1) / 2);
+      rib.rotation.x = -Math.atan2(y1 - y0, o1 - o0); g.add(rib);
+    }
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, Math.hypot(proj * 0.72, 0.35)), MAT.fibreBrk);
+    brace.position.set(bx, -0.05, proj * 0.38);
+    brace.rotation.x = 0.22; g.add(brace);
+  });
+
+  // Orient local +Z outward along desired cardinal direction
+  g.position.set(cx, headY, planZ(cyP));
+  if (wallType === 'H') {
+    g.rotation.y = (dir > 0) ? 0 : Math.PI; // +Z = East road, -Z = West Rear OPEN
+  } else {
+    g.rotation.y = (dir > 0) ? Math.PI / 2 : -Math.PI / 2; // +X = North (Terrace), -X = South (OTS)
+  }
+  parent.add(g);
+}
+
+function buildContext() {
+  const earth = new THREE.Mesh(new THREE.PlaneGeometry(340, 340), new THREE.MeshStandardMaterial({ color: 0x5C7847, roughness: 0.95 }));
+  earth.rotation.x = -Math.PI / 2; earth.position.set(25, -0.05, 22); earth.receiveShadow = true; grpContext.add(earth);
+  addBox(grpContext, -45, 95, -20, 0, -0.02, 0.08, MAT.road, false, true);
+  for (let rx = -40; rx < 90; rx += 10) addBox(grpContext, rx, rx + 5.5, -10.3, -9.7, 0.07, 0.02, MAT.white, false, false);
+  addBox(grpContext, -45, 95, -2.0, 0, 0.05, 0.25, MAT.stone, false, true);
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.3, 4.2), MAT.stone);
+  ramp.position.set(39.5, 0.65, planZ(-1.6)); ramp.rotation.x = 0.33; ramp.receiveShadow = true; grpContext.add(ramp);
+
+  function addTree(tx, tz, sc = 1.0) {
+    const g = new THREE.Group();
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.45*sc, 0.65*sc, 7*sc, 8), MAT.wood); tr.position.y = 3.5*sc; g.add(tr);
+    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(4.2*sc, 1), MAT.foliage); cr.position.y = 8.8*sc; cr.castShadow = true; g.add(cr);
+    g.position.set(tx, 0, tz); grpContext.add(g);
+  }
+  addTree(-11, planZ(12), 1.25); addTree(62, planZ(15), 1.35);
+
+  addBox(grpNeighbors, -24, -0.1, 0, PLOT_D, 0, 24.5, MAT.neighbor, false, false);
+  addBox(grpNeighbors, PLOT_W + 0.1, PLOT_W + 24, 0, PLOT_D, 0, 24.5, MAT.neighbor, false, false);
+  addBox(grpNeighbors, -24, PLOT_W + 24, PLOT_D + 0.1, PLOT_D + 22, 0, 24.5, MAT.neighbor, false, false);
+}
+
+function buildCar(parent, cx, cy, cz) {
+  const car = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.9, 14.8), MAT.carBody); body.position.y = 1.65; body.castShadow = true; car.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.9, 1.55, 7.2), MAT.carBody); cabin.position.set(0, 3.25, -0.4); cabin.castShadow = true; car.add(cabin);
+  const wind = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.2, 7.45), MAT.darkSteel); wind.position.set(0, 3.25, -0.4); car.add(wind);
+  const wGeo = new THREE.CylinderGeometry(1.05, 1.05, 0.65, 16); wGeo.rotateZ(Math.PI / 2);
+  [[-2.85, 4.4], [2.85, 4.4], [-2.85, -4.4], [2.85, -4.4]].forEach(([wx, wz]) => {
+    const wh = new THREE.Mesh(wGeo, MAT.darkSteel); wh.position.set(wx, 1.05, wz); wh.castShadow = true; car.add(wh);
+  });
+  car.position.set(cx, cy, cz); parent.add(car);
+}
+
+function buildBed(parent, x0, yP0, baseY, colMat) {
+  addBox(parent, x0, x0 + 6.0, yP0, yP0 + 6.3, baseY, 1.35, MAT.wood);
+  addBox(parent, x0 + 0.15, x0 + 5.85, yP0 + 0.15, yP0 + 6.15, baseY + 1.35, 0.55, MAT.bed);
+  addBox(parent, x0 + 0.15, x0 + 5.85, yP0 + 0.15, yP0 + 4.2, baseY + 1.9, 0.12, colMat);
+}
+
+function buildBathFixtures(parent, wallX, yBasin, yWC, baseY, facing) {
+  // True-scale 3D Wash Basin + Vanity & English Commode (WC)!
+  const dir = facing === 'right' ? 1 : -1;
+  // Wash Basin vanity (1'-6" deep x 1'-10" wide)
+  const bx0 = facing === 'right' ? wallX + 0.05 : wallX - 1.55;
+  addBox(parent, bx0, bx0 + 1.5, yBasin - 0.9, yBasin + 0.9, baseY, 2.75, MAT.white);
+  addBox(parent, bx0 + 0.25, bx0 + 1.25, yBasin - 0.65, yBasin + 0.65, baseY + 2.72, 0.1, MAT.glass, false);
+  // English Commode: Cistern (0.62' deep x 1.44' wide) + Bowl (1.6' deep)
+  const cx0 = facing === 'right' ? wallX + 0.05 : wallX - 0.67;
+  addBox(parent, cx0, cx0 + 0.62, yWC - 0.72, yWC + 0.72, baseY + 1.35, 1.35, MAT.white);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, 1.38, 14), MAT.white);
+  bowl.position.set(wallX + dir * 1.45, baseY + 0.69, planZ(yWC)); bowl.castShadow = true; parent.add(bowl);
+}
+
+// =========================================================================
+// VERSION 3 (REV 2) GROUND FLOOR (BAITHAK + SERVING DOOR + BI-FOLD GATE + AUDITED BATHS!)
+// =========================================================================
+function buildGroundFloor() {
+  const B = EL_GF, H = H_FLR - SLAB_T;
+
+  addBox(grpGF, 0, PLOT_W, 0, PLOT_D, 0, B, MAT.fascia, true, true);
+  addBox(grpGF, X_SBOUND_IN, X_W1_END, Y_EBOUND_IN, Y_FOPEN_END, B, 0.08, MAT.grass, false, true);
+  addBox(grpGF, X_SBOUND_IN, X_SSTRIP_END, Y_FOPEN_END, Y_WBOUND_IN, B, 0.06, MAT.stone, false, true);
+  addBox(grpGF, X_W1_END, X_C_END, Y_EBOUND_IN, Y_FOYER_END, B, 0.08, MAT.stone, false, true);
+  addBox(grpGF, X_W2_END, X_NORTH_END, Y_EBOUND_IN, Y_PORCH_END, B, 0.08, MAT.stone, false, true);
+  addBox(grpGF, X_SWALL_IN, X_L_END, Y_GWALL_IN, Y_WBOUND_IN, B, 0.06, MAT.floor, false, true);
+  addBox(grpGF, X_W1_END, X_C_END, Y_LIV_ST, Y_RBAY_END, B, 0.06, MAT.floor, false, true);
+  addBox(grpGF, X_W2_END, X_NORTH_END, Y_BED2_ST, Y_RBAY_END, B, 0.06, MAT.floor, false, true);
+  addBox(grpGF, X_W1_END, X_NORTH_END, Y_RWALL_END, Y_WBOUND_IN, B, 0.06, MAT.stone, false, true);
+  addBox(grpGF, X_SBOUND_IN, X_SSTRIP_END, Y_B1WALL_IN, Y_BATH1_END, B + 0.02, 0.06, MAT.wetFloor, false, true);
+  addBox(grpGF, X_B2W_END, X_NORTH_END, Y_BATH2_ST, Y_RBAY_END, B + 0.02, 0.06, MAT.wetFloor, false, true);
+
+  // Front lawn flowers
+  for (let fx = 7.5; fx < 18.5; fx += 2.8) {
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), MAT.foliage); bush.position.set(fx, B + 0.58, planZ(2.0)); grpGF.add(bush);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.30, 6, 6), MAT.flower); fl.position.set(fx, B + 1.05, planZ(2.0)); grpGF.add(fl);
+  }
+
+  // 9'-0" Security Perimeter Walls + BOTH 8'-0" Small Gate & 12'-0" Main Car Gate OPENING OUTSIDE toward East Road!
+  addBox(grpGF, 0, W9, 0, PLOT_D, B, H, MAT.cream);
+  addBox(grpGF, PLOT_W - W9, PLOT_W, 0, PLOT_D, B, H, MAT.cream);
+  addBox(grpGF, 0, PLOT_W, PLOT_D - W9, PLOT_D, B, H, MAT.cream);
+  addWallH(grpGF, 0, PLOT_W, 0, W9, 0.0, 7.0, [
+    { a: X_W1_END + 3.2, b: X_W1_END + 6.7, sill: 0, top: 7.0, kind: 'open' },  // Small Gate (opens outside!)
+    { a: X_W2_END + 0.5, b: X_W2_END + 12.5, sill: 0, top: 7.0, kind: 'open' }  // 12'-0" Main Car Gate (opens outside!)
+  ], MAT.cream);
+  addSecurityRods(grpGF, 0.1, X_W1_END + 3.1, 0, W9, 7.0, 2.0);
+  addSecurityRods(grpGF, X_W1_END + 6.8, X_W2_END + 0.4, 0, W9, 7.0, 2.0);
+  // 2-Leaf Main Car Gate & Small Gate shown swinging OUTSIDE (-Y toward road -> 100% Porch Clear!)
+  addBox(grpGF, X_W2_END + 0.5, X_W2_END + 0.75, -5.8, 0.0, B, 7.4, MAT.darkSteel);
+  addBox(grpGF, X_W2_END + 12.25, X_W2_END + 12.5, -5.8, 0.0, B, 7.4, MAT.darkSteel);
+  addBox(grpGF, X_W1_END + 3.2, X_W1_END + 3.4, -3.4, 0.0, B, 7.4, MAT.darkSteel);
+
+  // Left (South) Wing Structural Walls (exact CAD swing directions!)
+  addWallV(grpGF, X_SSTRIP_END, W9, Y_FOPEN_END, Y_WBOUND_IN, B, H, [
+    { a: Y_GWALL_IN + 4.0, b: Y_GWALL_IN + 9.0, sill: 2.5, top: 7.5, kind: 'win' },
+    { a: Y_KWALL_IN + 0.25, b: Y_KWALL_IN + 3.0, sill: 0, top: 7.2, kind: 'door', swing: 1 },          // Kitchen -> Laundry (flat vs Kitchen East wall!)
+    { a: Y_KWALL_IN + 3.4, b: Y_KWALL_IN + 6.9, sill: 3.0, top: 7.0, kind: 'win' },
+    { a: Y_B1WALL_IN + 0.25, b: Y_B1WALL_IN + 2.58, sill: 0, top: 7.0, kind: 'door', swing: 1 },       // Bed 1 -> Bath 1 (flat vs Bed 1 East wall!)
+    { a: Y_RSOTS_ST + 0.20, b: Y_RSOTS_ST + 2.53, sill: 0, top: 7.0, kind: 'door', swing: -1 },        // D4 SW OTS (flat vs Bath 1 West wall!)
+    { a: Y_RSOTS_ST + 2.85, b: Y_RSOTS_ST + 4.85, sill: 2.5, top: 7.5, kind: 'win' }
+  ], MAT.cream);
+  addWallH(grpGF, X_SSTRIP_END, X_W1_END, Y_FOPEN_END, W9, B, H, [
+    { a: X_SWALL_IN + 2.5, b: X_SWALL_IN + 8.5, sill: 2.2, top: 7.5, kind: 'win' }
+  ], MAT.cream);
+  addBox(grpGF, X_SSTRIP_END, X_W1_END, Y_FOPEN_END - 0.08, Y_FOPEN_END + 0.02, B, H, MAT.clad);
+
+  // Guest / Kitchen SOLID PARDAH Wall with Discreet Tea Hatch!
+  addWallH(grpGF, X_SSTRIP_END, X_W1_END, Y_GUEST_END, W9, B, H, [
+    { a: X_SWALL_IN + 3.8, b: X_SWALL_IN + 7.0, sill: 3.2, top: 5.5, kind: 'hatch' }
+  ], MAT.creamIn);
+  addBox(grpGF, X_SSTRIP_END, X_W1_END, Y_KIT_END, Y_B1WALL_IN, B, H, MAT.creamIn);
+
+  // Dual-Access South Bath 1 Walls (Guest door swings OUTWARD flat against Kitchen ext wall!)
+  addWallH(grpGF, X_SBOUND_IN, X_SSTRIP_END, Y_KIT_END, W9, B, H, [
+    { a: X_SSTRIP_END - 2.58, b: X_SSTRIP_END - 0.25, sill: 0, top: 7.0, kind: 'door', swing: -2 }
+  ], MAT.cream);
+  addWallH(grpGF, X_SBOUND_IN, X_SSTRIP_END, Y_BATH1_END, W9, B, H, [
+    { a: X_SBOUND_IN + 1.2, b: X_SBOUND_IN + 3.7, sill: 7.0, top: 9.0, kind: 'win' }
+  ], MAT.cream);
+  addBox(grpGF, X_SBOUND_IN, X_SSTRIP_END, Y_KIT_END, Y_RSOTS_ST, EL_FF - SLAB_T, SLAB_T, MAT.fascia);
+
+  // Wall between Left Wing & Center Foyer/Living (ALL 4 doors rest flat against adjacent walls!)
+  addWallV(grpGF, X_L_END, W9, Y_FOPEN_END, Y_WBOUND_IN, B, H, [
+    { a: Y_GWALL_IN + 0.25, b: Y_GWALL_IN + 3.75, sill: 0, top: 7.4, kind: 'door', wood: true, swing: -1 },  // Guest D1 -> flat vs Guest East wall!
+    { a: Y_GUEST_END - 3.25, b: Y_GUEST_END - 0.25, sill: 0, top: 7.2, kind: 'door', wood: true, swing: -2 },// Guest D2* -> flat vs Guest/Kitchen wall!
+    { a: Y_KWALL_IN + 0.25, b: Y_KWALL_IN + 3.25, sill: 0, top: 7.2, kind: 'door', swing: -1 },              // Kitchen D2 -> flat vs Kitchen East wall!
+    { a: Y_B1WALL_IN + 0.25, b: Y_B1WALL_IN + 3.75, sill: 0, top: 7.2, kind: 'door', swing: -1 },            // Bed 1 D2 -> flat vs Bed 1 East wall!
+    { a: Y_RWALL_END + 0.4, b: Y_RWALL_END + 4.4, sill: 2.5, top: 7.5, kind: 'win' }
+  ], MAT.cream);
+
+  // Private Family Living Room Front Wall (Symmetric Double Entrance Door DD!) & Rear Wall (8' Sliding Glass!)
+  addWallH(grpGF, X_W1_END, X_W2_END, Y_FOYER_END, W9, B, H, [
+    { a: X_W1_END + 3.8, b: X_W1_END + 8.8, sill: 0, top: 7.5, kind: 'double_door', wood: true }
+  ], MAT.cream);
+  addWallH(grpGF, X_W1_END, X_NORTH_END, Y_RBAY_END, W9, B, H, [
+    { a: X_W1_END + 2.2, b: X_W1_END + 10.2, sill: 0, top: 7.8, kind: 'win' },
+    { a: X_W2_END + 4.2, b: X_W2_END + 9.7, sill: 2.5, top: 7.5, kind: 'win' },
+    { a: X_B2W_END + 1.3, b: X_B2W_END + 3.8, sill: 7.0, top: 9.0, kind: 'win' }
+  ], MAT.cream);
+
+  // Living <-> Bed 2 Wall (West corner jamb -> hugs Bed 2 West exterior wall!)
+  addWallV(grpGF, X_C_END, W9, Y_FOYER_END, Y_RBAY_END, B, H, [
+    { a: Y_RBAY_END - 3.75, b: Y_RBAY_END - 0.25, sill: 0, top: 7.2, kind: 'door', swing: 2 }
+  ], MAT.creamIn);
+  addBox(grpGF, X_C_END, X_W2_END, Y_EBOUND_IN, Y_EBOUND_IN + 1.4, B, H, MAT.cream);
+
+  // Rear-North Bed 2, Store & Bath 2 Walls (ALL corner-jamb wall-hugging doors!)
+  addWallH(grpGF, X_W2_END, X_NORTH_END, Y_PORCH_END, W9, B, H, [
+    { a: X_W2_END + 0.25, b: X_W2_END + 3.25, sill: 0, top: 7.2, kind: 'door', wood: true, swing: 1 }, // Porch -> Bed 2 (flat vs Bed 2 South wall!)
+    { a: X_W2_END + 5.0, b: X_W2_END + 9.5, sill: 3.0, top: 7.0, kind: 'win' }
+  ], MAT.cream);
+  addWallV(grpGF, X_BED2_END, W4, Y_BED2_ST, Y_RBAY_END, B, H, [
+    { a: Y_BED2_ST + 0.25, b: Y_BED2_ST + 2.75, sill: 0, top: 7.0, kind: 'door', swing: 1 },   // Bed 2 -> Store (flat vs Store East wall!)
+    { a: Y_BATH2_ST + 0.25, b: Y_BATH2_ST + 2.58, sill: 0, top: 7.0, kind: 'door', swing: 1 }  // Bed 2 -> Bath 2 (flat vs Bath 2 East wall!)
+  ], MAT.creamIn);
+  addBox(grpGF, X_B2W_END, X_NORTH_END, Y_STORE_END, Y_BATH2_ST, B, H, MAT.creamIn);
+
+  // Straight North-Wall Staircase (Starts at Y=7'-4", 19 risers climbing Westward; Bore/Pump tucked cleanly UNDER upper steps!)
+  const tread = 10 * IN, riser = H_FLR / 19;
+  for (let i = 0; i < 19; i++) {
+    const yP = 7.33 + i * tread;
+    addBox(grpGF, X_STAIR_ST, X_NORTH_END, yP, yP + tread, B + i * riser, riser, MAT.stone);
+  }
+
+  // 3D True-Scale Washroom Fixtures (English Commode + Wash Basin in Bath 1 & Bath 2!)
+  buildBathFixtures(grpGF, X_SBOUND_IN, Y_B1WALL_IN + 1.25, Y_B1WALL_IN + 3.75, B, 'right');
+  buildBathFixtures(grpGF, X_NORTH_END, Y_BATH2_ST + 1.25, Y_BATH2_ST + 3.75, B, 'left');
+
+  // Furniture, Car, GF Laundry, UNDER-STAIR Bore/Pump + UGWT, Split ACs
+  buildCar(grpGF, X_W2_END + 7.2, B + 0.08, planZ(10.3));
+  // Guest Room Sofas (clear of BOTH East D1 & Kitchen-wall D2*!)
+  addBox(grpGF, X_SWALL_IN + 1.4, X_SWALL_IN + 8.6, Y_GUEST_END - 2.4, Y_GUEST_END - 0.3, B, 1.65, MAT.sofaGuest);
+  addBox(grpGF, X_SWALL_IN + 0.4, X_SWALL_IN + 2.5, Y_GWALL_IN + 2.8, Y_GWALL_IN + 9.0, B, 1.65, MAT.sofaGuest);
+  addBox(grpGF, X_SWALL_IN + 3.8, X_SWALL_IN + 7.4, Y_GWALL_IN + 4.8, Y_GWALL_IN + 7.2, B, 1.35, MAT.wood);
+  // Kitchen L-Counter along West & South walls (East wall 100% clear for BOTH Kitchen doors!)
+  addBox(grpGF, X_SWALL_IN, X_SWALL_IN + 2.0, Y_KWALL_IN + 3.2, Y_KIT_END, B, 2.8, MAT.woodLt);
+  addBox(grpGF, X_SWALL_IN, X_L_END - 2.7, Y_KIT_END - 2.0, Y_KIT_END, B, 2.8, MAT.woodLt);
+  addBox(grpGF, X_SWALL_IN, X_L_END - 2.7, Y_KIT_END - 2.05, Y_KIT_END, B + 2.8, 0.18, MAT.granite);
+  // Private Family Living Room L-Sofa ON NORTH WALL (leaves entire South path to Guest, Kitchen & Bed 1 100% unobstructed!)
+  addBox(grpGF, X_C_END - 2.7, X_C_END - 0.3, Y_KWALL_IN + 2.8, Y_KWALL_IN + 11.4, B, 1.65, MAT.sofa);
+  addBox(grpGF, X_C_END - 7.8, X_C_END - 2.7, Y_KWALL_IN + 9.0, Y_KWALL_IN + 11.4, B, 1.65, MAT.sofa);
+  addBox(grpGF, X_C_END - 6.6, X_C_END - 4.2, Y_KWALL_IN + 4.8, Y_KWALL_IN + 8.2, B, 1.30, MAT.wood);
+  // Slim TV Console on South Wall neatly between Kitchen Door & Bed 1 Door!
+  addBox(grpGF, X_W1_END + 0.2, X_W1_END + 1.3, Y_KWALL_IN + 4.2, Y_KWALL_IN + 8.8, B, 1.8, MAT.wood);
+  addBox(grpGF, X_W1_END + 0.25, X_W1_END + 0.45, Y_KWALL_IN + 4.7, Y_KWALL_IN + 8.3, B + 2.4, 2.4, MAT.darkSteel);
+  buildBed(grpGF, X_SWALL_IN + 3.2, Y_WBOUND_IN - 6.6, B, MAT.blanket);
+  buildBed(grpGF, X_W2_END + 0.3, Y_BED2_ST + 3.7, B, MAT.blanket2);
+  // GF Laundry W/M in South Strip + BORE & PUMP MOVED UNDER STAIRS (100% clears Bed 2 Porch Door!) + UGWT
+  addBox(grpGF, X_SBOUND_IN + 0.45, X_SBOUND_IN + 2.65, Y_KWALL_IN + 5.1, Y_KWALL_IN + 7.3, B, 3.0, MAT.white);
+  addBox(grpGF, X_STAIR_ST + 0.35, X_STAIR_ST + 3.15, Y_PORCH_END - 3.2, Y_PORCH_END - 0.3, B, 3.4, MAT.steel);
+  addBox(grpGF, X_W1_END + 7.4, X_W1_END + 9.4, Y_EBOUND_IN + 5.8, Y_EBOUND_IN + 7.8, B + 0.06, 0.12, MAT.darkSteel, false);
+  addSplitAC(grpGF, X_SWALL_IN + 0.45, Y_GWALL_IN + 11.4, B + 8.0, 'V', X_SBOUND_IN + 1.8, Y_GWALL_IN + 11.4, B + 6.5);
+  addSplitAC(grpGF, X_C_END - 0.45, Y_LIV_ST + 2.5, B + 8.0, 'V', X_W2_END + 1.2, Y_LIV_ST + 2.5, B + 7.2);
+  addSplitAC(grpGF, X_SWALL_IN + 0.45, Y_WBOUND_IN - 0.9, B + 8.0, 'V', X_SBOUND_IN + 3.6, Y_WBOUND_IN - 0.9, B + 7.0);
+  addSplitAC(grpGF, X_W2_END + 9.2, Y_RBAY_END - 0.45, B + 8.0, 'H', X_W2_END + 9.2, Y_RWALL_END + 0.9, B + 3.2);
+
+  // Curved Frosted Polycarbonate FIBRE SHADES on all sun/rain-exposed Ground Floor windows & rear sliding door!
+  grpShadesGF = new THREE.Group(); grpGF.add(grpShadesGF);
+  addFibreShade(grpShadesGF, 'H', X_SWALL_IN + 5.5, Y_FOPEN_END, B + 7.55, 6.0, +1, 2.7, 1.05);       // Guest East Front W1
+  addFibreShade(grpShadesGF, 'V', X_SSTRIP_END, Y_GWALL_IN + 6.5, B + 7.55, 5.0, -1, 2.3, 0.92);       // Guest South OTS W1
+  addFibreShade(grpShadesGF, 'V', X_SSTRIP_END, Y_KWALL_IN + 5.15, B + 7.05, 3.5, -1, 2.2, 0.88);      // Kitchen South OTS W2
+  addFibreShade(grpShadesGF, 'V', X_L_END + W9, Y_RWALL_END + 2.4, B + 7.55, 4.0, +1, 2.2, 0.88);      // Bed 1 Rear OPEN W2
+  addFibreShade(grpShadesGF, 'H', X_W1_END + 6.2, Y_RWALL_END, B + 7.85, 8.0, -1, 2.8, 1.05);          // Living Rear Sliding Door!
+  addFibreShade(grpShadesGF, 'H', X_W2_END + 6.95, Y_RWALL_END, B + 7.55, 5.5, -1, 2.6, 1.00);         // Bed 2 West Rear W1
+}
+
+// =========================================================================
+// VERSION 3 (REV 2) FIRST FLOOR (SOUTH WING + OPEN TERRACE + EAST PARTIAL ROOM + COVERED MUMTY!)
+// =========================================================================
+function buildFirstFloor() {
+  const B = EL_FF, H = H_FLR - SLAB_T;
+
+  // Slab: South Wing + Center Open Terrace + East Partial Room over lower steps (leaving only upper stairwell open!)
+  addBox(grpFF, X_SSTRIP_END, X_W1_END, Y_FOPEN_END, Y_WBOUND_IN, B - SLAB_T, SLAB_T, MAT.fascia);
+  addBox(grpFF, X_W1_END, X_STAIR_ST, Y_EBOUND_IN, Y_RBAY_END, B - SLAB_T, SLAB_T, MAT.fascia);
+  addBox(grpFF, X_STAIR_ST, PLOT_W, Y_EBOUND_IN, Y_MUMTY_ST, B - SLAB_T, SLAB_T, MAT.fascia);  // Solid under East Partial Room!
+  addBox(grpFF, X_STAIR_ST, PLOT_W, Y_PORCH_END, Y_RBAY_END, B - SLAB_T, SLAB_T, MAT.fascia);  // Solid West Landing + FF Bath!
+  addBox(grpFF, X_SSTRIP_END - 0.1, PLOT_W + 0.1, Y_EBOUND_IN - 0.12, Y_EBOUND_IN + 0.1, B - SLAB_T - 0.2, SLAB_T + 0.65, MAT.fascia);
+
+  // Finishes
+  addBox(grpFF, X_W1_END, X_FF_BATH_ST, Y_EBOUND_IN, Y_RBAY_END, B, 0.08, MAT.stone, false, true);
+  addBox(grpFF, X_SWALL_IN, X_L_END, Y_GWALL_IN, Y_WBOUND_IN, B, 0.06, MAT.floor, false, true);
+  addBox(grpFF, X_FF_ROOM_ST, X_NORTH_END, Y_EBOUND_IN, Y_EROOM_END, B, 0.07, MAT.floor, false, true);
+  addBox(grpFF, X_FF_BATH_ST, X_NORTH_END, Y_PORCH_END, Y_MUMTY_END, B, 0.07, MAT.stone, false, true);
+  addBox(grpFF, X_FF_BATH_ST, X_NORTH_END, Y_BATH2_ST, Y_RBAY_END, B + 0.02, 0.06, MAT.wetFloor, false, true);
+
+  // Privacy Walls + 2'-0" MS Metal Security Rods!
+  addBox(grpFF, PLOT_W - W9, PLOT_W, 0, PLOT_D, B, H, MAT.cream);
+  addSecurityRods(grpFF, PLOT_W - W9, PLOT_W, 0.2, PLOT_D - 0.2, B + H, 2.0);
+  addBox(grpFF, 0, W9, 0, PLOT_D, B, 7.0, MAT.cream);
+  addSecurityRods(grpFF, 0, W9, 0.2, PLOT_D - 0.2, B + 7.0, 2.0);
+  addBox(grpFF, 0, PLOT_W, PLOT_D - W9, PLOT_D, B, 7.0, MAT.cream);
+  addSecurityRods(grpFF, 0.2, PLOT_W - 0.2, PLOT_D - W9, PLOT_D, B + 7.0, 2.0);
+
+  // 6'-6" FRONT PRIVACY SCREEN ACROSS OPEN TERRACE GAP (between South Wing & East Partial Room!)
+  const scrEnd = X_FF_ROOM_ST - W9;
+  addBox(grpFF, X_W1_END, scrEnd, Y_EBOUND_IN, Y_EBOUND_IN + 0.55, B, 3.5, MAT.cream);
+  for (let rh = 3.85; rh <= 6.5; rh += 0.44) addBox(grpFF, X_W1_END + 0.1, scrEnd - 0.1, Y_EBOUND_IN + 0.15, Y_EBOUND_IN + 0.35, B + rh, 0.16, MAT.white);
+  for (let px = X_W1_END; px <= scrEnd + 0.1; px += 4.2) addBox(grpFF, Math.min(px, scrEnd - 0.18), Math.min(px, scrEnd - 0.18) + 0.18, Y_EBOUND_IN + 0.12, Y_EBOUND_IN + 0.38, B + 3.5, 3.1, MAT.white);
+  addBox(grpFF, X_W1_END, X_FF_BATH_ST - W9, Y_RBAY_END, Y_RWALL_END, B, 3.5, MAT.cream);
+
+  // 2-STOREY SOUTH (LEFT) WING WALLS
+  addWallV(grpFF, X_SSTRIP_END, W9, Y_FOPEN_END, Y_WBOUND_IN, B, H, [
+    { a: Y_GWALL_IN + 4.0, b: Y_GWALL_IN + 9.0, sill: 2.5, top: 7.5, kind: 'win' },
+    { a: Y_KWALL_IN + 2.4, b: Y_KWALL_IN + 6.9, sill: 3.0, top: 7.0, kind: 'win' },
+    { a: Y_B1WALL_IN + 4.2, b: Y_B1WALL_IN + 10.2, sill: 2.5, top: 7.5, kind: 'win' }
+  ], MAT.cream);
+  addWallH(grpFF, X_SSTRIP_END, X_W1_END, Y_FOPEN_END, W9, B, H, [
+    { a: X_SWALL_IN + 3.2, b: X_SWALL_IN + 9.2, sill: 2.2, top: 7.8, kind: 'win' }
+  ], MAT.cream);
+  addBox(grpFF, X_SSTRIP_END, X_W1_END, Y_FOPEN_END - 0.12, Y_FOPEN_END + 0.02, B + 0.3, H - 0.5, MAT.clad);
+  function addDiag(xA, yA, xB, yB) {
+    const dx = xB - xA, dy = yB - yA;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(dx, dy), 0.22, 0.16), MAT.white);
+    bar.position.set((xA + xB)/2, B + (yA + yB)/2, planZ(Y_FOPEN_END - 0.18));
+    bar.rotation.z = Math.atan2(dy, dx); bar.castShadow = true; grpFF.add(bar);
+  }
+  addDiag(X_SWALL_IN - 0.3, 0.5, X_SWALL_IN + 3.2, 9.6); addDiag(X_SWALL_IN + 3.2, 0.5, X_SWALL_IN - 0.3, 9.6);
+  addDiag(X_SWALL_IN + 9.2, 0.5, X_L_END + 0.3, 9.6); addDiag(X_L_END + 0.3, 0.5, X_SWALL_IN + 9.2, 9.6);
+
+  addBox(grpFF, X_SSTRIP_END, X_W1_END, Y_GUEST_END, Y_KWALL_IN, B, H, MAT.creamIn);
+  addBox(grpFF, X_SSTRIP_END, X_W1_END, Y_KIT_END, Y_B1WALL_IN, B, H, MAT.creamIn);
+  addWallV(grpFF, X_L_END, W9, Y_FOPEN_END, Y_WBOUND_IN, B, H, [
+    { a: Y_GWALL_IN + 0.25, b: Y_GWALL_IN + 3.75, sill: 0, top: 7.2, kind: 'door', swing: -1 },  // FF Bed 2 -> flat vs East wall!
+    { a: Y_GWALL_IN + 6.5, b: Y_GWALL_IN + 11.0, sill: 2.5, top: 7.5, kind: 'win' },
+    { a: Y_KWALL_IN + 0.25, b: Y_KWALL_IN + 3.25, sill: 0, top: 7.2, kind: 'door', swing: -1 },  // FF Kitchen -> flat vs East wall!
+    { a: Y_KWALL_IN + 4.5, b: Y_KWALL_IN + 7.7, sill: 3.0, top: 7.0, kind: 'win' },
+    { a: Y_B1WALL_IN + 0.25, b: Y_B1WALL_IN + 3.75, sill: 0, top: 7.2, kind: 'door', swing: -1 },// FF Bed 1 -> flat vs East wall!
+    { a: Y_B1WALL_IN + 5.2, b: Y_B1WALL_IN + 10.2, sill: 2.5, top: 7.5, kind: 'win' }
+  ], MAT.cream);
+
+  // --- EAST PARTIAL ROOM (8'-6" x 9'-6" Study/Prayer/Store OVER LOWER STAIRS; 4.5" South wall on RCC slab beam!) ---
+  addWallH(grpFF, X_FF_ROOM_ST - W9, X_NORTH_END, 0, W9, B, H, [
+    { a: X_FF_ROOM_ST + 2.2, b: X_FF_ROOM_ST + 6.4, sill: 2.4, top: 7.5, kind: 'win' }
+  ], MAT.cream);
+  addBox(grpFF, X_FF_ROOM_ST - W9, X_NORTH_END, -0.08, 0.02, B + 0.3, H - 0.5, MAT.clad);
+  addWallV(grpFF, X_FF_ROOM_ST - W4, W4, 0, Y_MUMTY_ST, B, H, [
+    { a: Y_EBOUND_IN + 1.5, b: Y_EBOUND_IN + 5.1, sill: 2.5, top: 7.5, kind: 'win' },
+    { a: Y_EROOM_END - 3.25, b: Y_EROOM_END - 0.25, sill: 0, top: 7.2, kind: 'door', swing: 2 }  // Flat vs East Room West wall!
+  ], MAT.cream);
+  addBox(grpFF, X_FF_ROOM_ST - W9, X_NORTH_END, Y_EROOM_END, Y_MUMTY_ST, B, H, MAT.creamIn);
+  addBox(grpFF, X_FF_ROOM_ST - W9 - 0.15, PLOT_W, -0.15, Y_MUMTY_ST + 0.15, B + H, SLAB_T, MAT.fascia);
+  addBox(grpFF, X_FF_ROOM_ST + 0.6, X_FF_ROOM_ST + 5.0, Y_EBOUND_IN + 0.5, Y_EBOUND_IN + 2.5, B, 2.5, MAT.woodLt);
+
+  // --- RAIN-PROOF COVERED STAIR MUMTY + NW FF BATH (ALL CORNER-JAMB WALL-HUGGING DOORS!) ---
+  const MH = 8.5;
+  addWallV(grpFF, X_FF_BATH_ST - W9, W9, Y_EROOM_END, Y_RWALL_END, B, MH, [
+    { a: Y_MUMTY_ST + 3.5, b: Y_MUMTY_ST + 8.0, sill: 2.8, top: 7.0, kind: 'win' },
+    { a: Y_MUMTY_END - 3.75, b: Y_MUMTY_END - 0.25, sill: 0, top: 7.4, kind: 'door', wood: true, swing: 2 }, // Flat vs Mumty/Bath wall!
+    { a: Y_BATH2_ST + 0.25, b: Y_BATH2_ST + 2.75, sill: 0, top: 7.0, kind: 'door', swing: 1 }                // Flat vs FF Bath East wall!
+  ], MAT.cream);
+  addBox(grpFF, X_FF_BATH_ST - W9, X_NORTH_END, Y_MUMTY_END, Y_BATH2_ST, B, MH, MAT.creamIn);
+  addWallH(grpFF, X_FF_BATH_ST - W9, X_NORTH_END, Y_RBAY_END, W9, B, MH, [
+    { a: X_FF_BATH_ST + 1.5, b: X_FF_BATH_ST + 4.0, sill: 6.2, top: 8.0, kind: 'win' }
+  ], MAT.cream);
+  // Continuous Rain-Proof Roof Slab over Stair Mumty + NW FF Bath + 1,200 Gal Overhead Tank!
+  addBox(grpFF, X_FF_BATH_ST - W9 - 0.15, PLOT_W, Y_MUMTY_ST - 0.1, Y_RWALL_END + 0.15, B + MH, 0.5, MAT.fascia);
+  addBox(grpFF, X_FF_BATH_ST + 0.4, X_NORTH_END - 0.5, Y_BATH2_ST + 0.8, Y_RBAY_END - 0.8, B + MH + 0.5, 4.2, MAT.tank);
+  // 3D True-Scale FF Bath Fixtures (English WC + Wash Basin!)
+  buildBathFixtures(grpFF, X_NORTH_END, Y_BATH2_ST + 1.35, Y_BATH2_ST + 3.75, B, 'left');
+
+  // External Roof Stairs climbing from Terrace West edge UP onto South Wing Solar Roof!
+  const rtread = 10 * IN, rriser = H_FLR / 17;
+  for (let i = 0; i < 17; i++) {
+    const rx = X_W1_END + 14.0 - i * rtread;
+    addBox(grpFF, rx - rtread, rx, Y_RBAY_END - 3.4, Y_RBAY_END - 0.2, B + i * rriser, rriser, MAT.stone);
+  }
+
+  // Furniture, FF Laundry, Split ACs, Private Open Terrace Lounge!
+  buildBed(grpFF, X_SWALL_IN + 3.2, Y_GWALL_IN + 2.0, B, MAT.blanket2);
+  buildBed(grpFF, X_SWALL_IN + 3.2, Y_WBOUND_IN - 6.6, B, MAT.blanket);
+  // FF Kitchen L-Counter along West & South walls (East wall 100% clear for wall-hugging door!)
+  addBox(grpFF, X_SWALL_IN, X_L_END, Y_KIT_END - 2.0, Y_KIT_END, B, 2.8, MAT.woodLt);
+  addBox(grpFF, X_SWALL_IN, X_SWALL_IN + 2.0, Y_KWALL_IN + 0.2, Y_KIT_END - 2.0, B, 2.8, MAT.woodLt);
+  addBox(grpFF, X_FF_BATH_ST - 4.0, X_FF_BATH_ST - 1.7, Y_RBAY_END - 3.2, Y_RBAY_END - 0.9, B, 3.0, MAT.white);
+  addSplitAC(grpFF, X_SWALL_IN + 0.45, Y_GWALL_IN + 11.4, B + 8.0, 'V', X_SBOUND_IN + 1.8, Y_GWALL_IN + 11.4, B + 6.5);
+  addSplitAC(grpFF, X_SWALL_IN + 0.45, Y_B1WALL_IN + 11.4, B + 8.0, 'V', X_SBOUND_IN + 1.8, Y_B1WALL_IN + 11.4, B + 6.5);
+
+  const pt = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.22, 22), MAT.woodLt);
+  pt.position.set(X_W1_END + 10.6, B + 2.4, planZ(13.5)); pt.castShadow = true; grpFF.add(pt);
+  [0, 60, 120, 180, 240, 300].forEach(deg => {
+    const r = deg * Math.PI / 180;
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.6, 1.5), MAT.sofa);
+    ch.position.set(X_W1_END + 10.6 + 3.2*Math.cos(r), B + 0.85, planZ(13.5) + 3.2*Math.sin(r));
+    ch.castShadow = true; grpFF.add(ch);
+  });
+  addBox(grpFF, X_W1_END + 2.0, scrEnd - 2.0, Y_EBOUND_IN + 0.8, Y_EBOUND_IN + 2.2, B, 1.4, MAT.fascia);
+  for (let px = X_W1_END + 3.2; px < scrEnd - 2.2; px += 3.0) {
+    const pl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.92, 0), MAT.foliage);
+    pl.position.set(px, B + 2.2, planZ(Y_EBOUND_IN + 1.5)); pl.castShadow = true; grpFF.add(pl);
+  }
+
+  // Curved Frosted Polycarbonate FIBRE SHADES on ALL First Floor outside & terrace-facing windows!
+  grpShadesFF = new THREE.Group(); grpFF.add(grpShadesFF);
+  addFibreShade(grpShadesFF, 'H', X_SWALL_IN + 5.5, Y_FOPEN_END, B + 7.85, 6.0, +1, 2.8, 1.08);       // FF Bed 2 East Front W1
+  addFibreShade(grpShadesFF, 'V', X_SSTRIP_END, Y_GWALL_IN + 6.5, B + 7.55, 5.0, -1, 2.3, 0.92);       // FF Bed 2 South OTS W1
+  addFibreShade(grpShadesFF, 'V', X_L_END + W9, Y_GWALL_IN + 8.75, B + 7.55, 4.5, +1, 2.6, 1.00);      // FF Bed 2 Terrace W2
+  addFibreShade(grpShadesFF, 'V', X_SSTRIP_END, Y_KWALL_IN + 4.65, B + 7.05, 4.5, -1, 2.3, 0.90);      // FF Kitchen South OTS W2
+  addFibreShade(grpShadesFF, 'V', X_L_END + W9, Y_KWALL_IN + 6.1, B + 7.05, 3.2, +1, 2.4, 0.92);       // FF Kitchen Terrace W2
+  addFibreShade(grpShadesFF, 'V', X_SSTRIP_END, Y_B1WALL_IN + 7.2, B + 7.55, 6.0, -1, 2.3, 0.92);      // FF Bed 1 South OTS W1
+  addFibreShade(grpShadesFF, 'V', X_L_END + W9, Y_B1WALL_IN + 7.7, B + 7.55, 5.0, +1, 2.6, 1.00);      // FF Bed 1 Terrace W1
+  addFibreShade(grpShadesFF, 'H', X_FF_ROOM_ST + 4.3, 0.0, B + 7.55, 4.2, +1, 2.6, 1.00);              // East Partial Room Front W2
+  addFibreShade(grpShadesFF, 'V', X_FF_ROOM_ST - W9, Y_EBOUND_IN + 3.3, B + 7.55, 3.6, -1, 2.4, 0.92); // East Partial Room Terrace W2
+  addFibreShade(grpShadesFF, 'V', X_FF_BATH_ST - W9, Y_MUMTY_ST + 5.75, B + 7.05, 4.5, -1, 2.4, 0.92); // Covered Stair Mumty W2
+}
+
+// =========================================================================
+// VERSION 3 SOLAR ROOF (SHADOW-FREE 8.40 kW TRUE-SOUTH ON SOUTH WING!)
+// =========================================================================
+function buildSolarRoof() {
+  const B = EL_ROOF, PH = 3.2;
+
+  // Flat Brick-Tile Roof Slab ONLY over 2-Storey South (Left) Wing!
+  addBox(grpRoof, X_SSTRIP_END, X_W1_END, Y_FOPEN_END, Y_WBOUND_IN, B - SLAB_T, SLAB_T, MAT.roof);
+  addBox(grpRoof, X_SSTRIP_END, X_W1_END, Y_FOPEN_END, Y_GWALL_IN, B, PH + 0.8, MAT.fascia);
+  addBox(grpRoof, X_SSTRIP_END, X_SWALL_IN, Y_FOPEN_END, Y_WBOUND_IN, B, PH, MAT.cream);
+  addBox(grpRoof, X_SSTRIP_END, X_W1_END, Y_WBOUND_IN - W9, Y_WBOUND_IN, B, PH, MAT.cream);
+  addWallV(grpRoof, X_L_END, W9, Y_FOPEN_END, Y_WBOUND_IN, B, PH, [
+    { a: Y_RBAY_END - 3.3, b: Y_RBAY_END - 0.3, sill: 0, top: PH, kind: 'open' } // Roof Stair Gate!
+  ], MAT.cream);
+  addSecurityRods(grpRoof, X_SSTRIP_END, X_SWALL_IN, Y_FOPEN_END, Y_WBOUND_IN, B + PH, 1.8);
+
+  // MS Safety Grills over South OTS & West Rear Patio Cutout
+  for (let gy = Y_FOPEN_END; gy <= Y_WBOUND_IN; gy += 1.6) addBox(grpRoof, X_SBOUND_IN, X_SSTRIP_END, gy, gy + 0.08, B - 0.2, 0.1, MAT.steel, false);
+  for (let gx = X_W1_END; gx <= X_NORTH_END; gx += 1.8) addBox(grpRoof, gx, gx + 0.08, Y_RWALL_END, Y_WBOUND_IN, EL_FF + 3.4, 0.1, MAT.steel, false);
+
+  // 14 x 600W = 8.40 kW CONTINUOUS ELEVATED TRUE-SOUTH SOLAR PERGOLA (FACING <- LEFT = TRUE SOUTH AT 28 DEG!)
+  const clearH = 6.2;
+  [Y_GWALL_IN + 2.0, Y_GWALL_IN + 10.5, Y_GWALL_IN + 19.0, Y_GWALL_IN + 27.0].forEach(colY => {
+    addBox(grpRoof, X_SWALL_IN + 0.2, X_SWALL_IN + 0.44, colY - 0.12, colY + 0.12, B, clearH, MAT.steel);
+    addBox(grpRoof, X_L_END - 0.44, X_L_END - 0.2, colY - 0.12, colY + 0.12, B, clearH + 5.6, MAT.steel);
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.22, 0.22), MAT.steel);
+    rafter.position.set(X_SWALL_IN + 6.25, B + clearH + 2.8, planZ(colY)); rafter.rotation.z = 0.44; grpRoof.add(rafter);
+  });
+  // 2 continuous portrait rows x 7 panels along E-W = 14 panels tilted 28 deg toward -X (TRUE SOUTH!)
+  for (let c = 0; c < 7; c++) {
+    const py = Y_GWALL_IN + 1.1 + c * 3.84 + 1.825;
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.14, 3.6), MAT.solar);
+    p1.position.set(X_SWALL_IN + 3.1, B + clearH + 1.5, planZ(py)); p1.rotation.z = 0.44; p1.castShadow = true; grpRoof.add(p1);
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.14, 3.6), MAT.solar);
+    p2.position.set(X_SWALL_IN + 9.3, B + clearH + 4.4, planZ(py)); p2.rotation.z = 0.44; p2.castShadow = true; grpRoof.add(p2);
+  }
+  // Roof Wash Tap & Shaded Inverter Box at West Roof Landing
+  addBox(grpRoof, X_SWALL_IN + 1.5, X_SWALL_IN + 2.7, Y_WBOUND_IN - 2.6, Y_WBOUND_IN - 1.4, B + 1.5, 2.2, new THREE.MeshStandardMaterial({ color: 0xF59E0B }));
+}
+
+function buildVentilationStreams() {
+  const paths = [
+    [ new THREE.Vector3(12.5, EL_GF+5.0, planZ(1)), new THREE.Vector3(12.5, EL_GF+5.0, planZ(12)), new THREE.Vector3(3.2, EL_GF+5.0, planZ(12)), new THREE.Vector3(3.2, EL_ROOF+4, planZ(12)) ],
+    [ new THREE.Vector3(26.0, EL_GF+5.0, planZ(15)), new THREE.Vector3(26.0, EL_GF+5.0, planZ(40)), new THREE.Vector3(26.0, EL_ROOF+3, planZ(40)) ],
+    [ new THREE.Vector3(38.5, EL_GF+5.0, planZ(18)), new THREE.Vector3(38.5, EL_GF+5.0, planZ(40)), new THREE.Vector3(38.5, EL_ROOF+3, planZ(40)) ],
+    [ new THREE.Vector3(3.2, EL_FF+5.0, planZ(23)), new THREE.Vector3(13.0, EL_FF+5.0, planZ(23)), new THREE.Vector3(28.0, EL_FF+5.5, planZ(23)) ]
+  ];
+  const tMat = new THREE.MeshBasicMaterial({ color: 0x14B8A6, transparent: true, opacity: 0.44 });
+  const cGeo = new THREE.ConeGeometry(0.42, 1.35, 8); cGeo.rotateX(Math.PI / 2);
+  const cMat = new THREE.MeshBasicMaterial({ color: 0x2DD4BF });
+  paths.forEach(pts => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    grpVent.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.14, 6, false), tMat));
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(cGeo, cMat); grpVent.add(m); ventParticles.push({ mesh: m, curve, t: i / 4 }); }
+  });
+}
+
+const PRESETS = {
+  ext_front:   { mode:'orbit', slice:'all', target:[25, 13, 22], radius:72, theta:0.0,  phi:1.35, label:"V3 Exterior — East Front Elevation (2-Storey South Wing + Open Terrace)" },
+  ext_side:    { mode:'orbit', slice:'all', target:[25, 13, 22], radius:72, theta:0.62, phi:1.22, label:"V3 Exterior — 3/4 Side-Front Perspective" },
+  ext_top:     { mode:'orbit', slice:'all', target:[25, 15, 22], radius:78, theta:0.45, phi:0.55, label:"V3 Exterior — Aerial (780 sf Open Terrace + South Wing Solar)" },
+  ext_south:   { mode:'orbit', slice:'all', target:[10, 10, 22], radius:52, theta:-0.85,phi:0.85, label:"V3 Exterior — 5'-0\" South Laundry & Guest Bath Passage" },
+
+  gf_guest:    { mode:'walk', slice:'all', pos:[16.5, EL_GF+5.5, planZ(9.5)],  yaw:0.55,  pitch:-0.05, fl:0, label:"V3 Rev 2 — Enlarged Guest Room (12'-6\"×13'-6\") + Internal Serving Door & Tea Hatch" },
+  gf_porch:    { mode:'walk', slice:'all', pos:[36.0, EL_GF+5.5, planZ(3.0)],  yaw:0.15,  pitch:-0.04, fl:0, label:"V3 Rev 2 — Car Porch, 12' Bi-Fold Gate (No Small Gate Overlap) & Bed 2 Porch Door" },
+  gf_living:   { mode:'walk', slice:'all', pos:[26.0, EL_GF+5.5, planZ(20.0)], yaw:0.0,   pitch:-0.05, fl:0, label:"V3 Rev 2 — Enlarged Private Living (12'-6\"×22'-6\") + Serving Door to Guest" },
+  gf_kitchen:  { mode:'walk', slice:'all', pos:[15.5, EL_GF+5.5, planZ(24.0)], yaw:1.2,   pitch:-0.08, fl:0, label:"V3 Rev 2 — Kitchen (12'-6\"×8'-9\") w/ Tea Hatch & South Laundry Door" },
+  gf_bed1:     { mode:'walk', slice:'all', pos:[16.5, EL_GF+5.5, planZ(33.0)], yaw:0.65,  pitch:-0.06, fl:0, label:"V3 Rev 2 — Bedroom 1, Dual Bath 1 (5'×7'-9\", WC+WB) & SW OTS Access Door" },
+  gf_bed2:     { mode:'walk', slice:'all', pos:[38.0, EL_GF+5.5, planZ(27.0)], yaw:-0.65, pitch:-0.06, fl:0, label:"V3 Rev 2 — Bedroom 2 (Porch Door, West Living Door, Store & Widened Bath 2)" },
+
+  ff_terrace:  { mode:'walk', slice:'all', pos:[33.0, EL_FF+5.5, planZ(8.0)],  yaw:0.45,  pitch:-0.04, fl:1, label:"V3 Rev 2 First Floor — ~645 sf Private Open Terrace (6'-6\" Front Privacy Screen)" },
+  ff_east:     { mode:'walk', slice:'all', pos:[42.5, EL_FF+5.5, planZ(6.5)],  yaw:-0.55, pitch:-0.05, fl:1, label:"V3 Rev 2 First Floor — East Partial Room (8'-6\"×9'-6\" Study/Prayer over Lower Stairs)" },
+  ff_bed2:     { mode:'walk', slice:'all', pos:[16.5, EL_FF+5.5, planZ(10.0)], yaw:0.6,   pitch:-0.06, fl:1, label:"V3 Rev 2 First Floor — Front Bedroom 2 (12'-6\"×13'-6\", South Wing)" },
+  ff_kitchen:  { mode:'walk', slice:'all', pos:[15.5, EL_FF+5.5, planZ(24.0)], yaw:1.2,   pitch:-0.08, fl:1, label:"V3 Rev 2 First Floor — Upper Kitchen (Cross-Ventilated)" },
+  ff_bed1:     { mode:'walk', slice:'all', pos:[16.5, EL_FF+5.5, planZ(33.0)], yaw:0.65,  pitch:-0.06, fl:1, label:"V3 Rev 2 First Floor — Rear Bedroom 1 (12'-6\"×13'-6\", South Wing)" },
+  ff_bath:     { mode:'walk', slice:'all', pos:[38.5, EL_FF+5.5, planZ(26.0)], yaw:-0.9,  pitch:-0.06, fl:1, label:"V3 Rev 2 First Floor — Covered Stair Mumty, NW Bath (WC+WB) & FF Laundry" },
+
+  roof_solar_top: { mode:'orbit', slice:'all', target:[13, 27, 22], radius:48, theta:0.48, phi:0.72, label:"V3 Solar Roof — 8.40 kW (14×600W) True-South Solar on South Wing" },
+  roof_walk:      { mode:'walk', slice:'all', pos:[13.0, EL_ROOF+5.5, planZ(38.0)], yaw:3.14, pitch:0.06, fl:2, label:"V3 Solar Roof — Walking Under 8.40 kW South Wing Solar Pergola" }
+};
+
+function goPreset(key) {
+  stopTour(); const p = PRESETS[key]; if (!p) return;
+  if (p.slice) setSlice(p.slice);
+  document.getElementById("room-banner").textContent = p.label;
+  if (p.mode === 'orbit') {
+    setNavMode('orbit');
+    tween = { type:'orbit', t:0, dur:0.75, fromT:orbit.target.clone(), toT:new THREE.Vector3(...p.target),
+              fromR:orbit.radius, toR:p.radius, fromTh:orbit.theta, toTh:p.theta, fromPh:orbit.phi, toPh:p.phi };
+  } else {
+    setNavMode('walk'); walk.floorLevel = p.fl;
+    tween = { type:'walk', t:0, dur:0.7, fromP:walk.pos.clone(), toP:new THREE.Vector3(...p.pos),
+              fromYaw:walk.yaw, toYaw:p.yaw, fromPitch:walk.pitch, toPitch:p.pitch };
+  }
+}
+
+function setNavMode(mode) {
+  navMode = mode;
+  document.getElementById("btn-orbit").classList.toggle("active", mode === 'orbit');
+  document.getElementById("btn-walk").classList.toggle("active", mode === 'walk');
+  document.getElementById("help-text").innerHTML = mode === 'orbit'
+    ? "<strong>Orbit Mode:</strong> Left-drag to rotate • Right-drag (or Shift+drag) to pan • Scroll to zoom • Slice floors with <strong>Floor Cutaway</strong> buttons!"
+    : "<strong>Walkthrough Mode:</strong> Use <strong>W A S D / Arrow Keys</strong> to walk • Drag mouse to look • Press <strong>1 / 2 / 3</strong> to jump between Ground Floor, First Floor &amp; Solar Roof!";
+}
+
+function setSlice(slice) {
+  currentSlice = slice;
+  ["all", "gf", "ff", "roof"].forEach(s => document.getElementById("sl-" + s).classList.toggle("active", s === slice));
+  grpGF.visible = true;
+  grpFF.visible = (slice === 'all' || slice === 'ff' || slice === 'roof');
+  grpRoof.visible = (slice === 'all' || slice === 'roof');
+  if (slice === 'gf' && navMode === 'orbit') {
+    tween = { type:'orbit', t:0, dur:0.65, fromT:orbit.target.clone(), toT:new THREE.Vector3(25, 5, 22), fromR:orbit.radius, toR:58, fromTh:orbit.theta, toTh:0.25, fromPh:orbit.phi, toPh:0.56 };
+    document.getElementById("room-banner").textContent = "V3 Dollhouse — Ground Floor (Baithak + Private Living + 2 Beds)";
+  } else if (slice === 'ff' && navMode === 'orbit') {
+    tween = { type:'orbit', t:0, dur:0.65, fromT:orbit.target.clone(), toT:new THREE.Vector3(25, 16, 22), fromR:orbit.radius, toR:58, fromTh:orbit.theta, toTh:0.35, fromPh:orbit.phi, toPh:0.58 };
+    document.getElementById("room-banner").textContent = "V3 Dollhouse — First Floor (South Wing + 780 sf Private Open Terrace)";
+  } else if (slice === 'roof' && navMode === 'orbit') {
+    tween = { type:'orbit', t:0, dur:0.65, fromT:orbit.target.clone(), toT:new THREE.Vector3(16, 27, 22), fromR:orbit.radius, toR:52, fromTh:orbit.theta, toTh:0.45, fromPh:orbit.phi, toPh:0.62 };
+    document.getElementById("room-banner").textContent = "V3 Solar Roof — 8.40 kW Shadow-Free True-South Solar Pergola";
+  }
+}
+
+function toggleVent() { ventVisible = !ventVisible; grpVent.visible = ventVisible; document.getElementById("btn-vent").classList.toggle("active", ventVisible); }
+function toggleShades() { shadesVisible = !shadesVisible; if (grpShadesGF) grpShadesGF.visible = shadesVisible; if (grpShadesFF) grpShadesFF.visible = shadesVisible; document.getElementById("btn-shades").classList.toggle("active", shadesVisible); }
+function toggleNeighbors() { neighVisible = !neighVisible; grpNeighbors.visible = neighVisible; document.getElementById("btn-neigh").classList.toggle("active", neighVisible); }
+function toggleSidebar() { document.getElementById("sidebar").classList.toggle("collapsed"); }
+
+function updateSun(hour) {
+  const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60);
+  document.getElementById("sun-label").textContent = `${((hh + 11) % 12) + 1}:${mm < 10 ? '0' : ''}${mm} ${hh >= 12 ? 'PM' : 'AM'}`;
+  const norm = (hour - 6) / 12, elev = Math.sin(norm * Math.PI) * 1.15 + 0.12, dist = 125;
+  const sunZ = Math.cos(norm * Math.PI) * Math.cos(elev) * dist;
+  const sunX = -Math.sin(norm * Math.PI) * Math.cos(elev) * dist * 0.72;
+  sunLight.position.set(25 + sunX, Math.sin(elev) * dist, 22 + sunZ);
+  const warmth = Math.max(0, 1 - Math.sin(norm * Math.PI));
+  sunLight.color.setRGB(1.0, 0.96 - warmth * 0.24, 0.88 - warmth * 0.42);
+  scene.background.setRGB(0.55 - warmth * 0.15, 0.78 - warmth * 0.22, 0.95 - warmth * 0.30);
+}
+
+let tourPosCurve, tourLookCurve;
+function initTourCurves() {
+  const stops = [
+    { p:[25, 16, 86],              l:[25, 13, 22],             txt:"V3 Tour: East Front Elevation (2-Storey South Wing + 6'-6\" Terrace Screen)" },
+    { p:[25, EL_GF+5.5, 40],       l:[14, EL_GF+4.5, 31],      txt:"V3 Tour: Entering Small Gate -> Separate Guest Room (Baithak) Entry" },
+    { p:[14, EL_GF+5.5, 32],       l:[12, EL_GF+4.5, 22],      txt:"V3 Tour: Inside Guest Room (Tea Hatch to Kitchen, 100% Pardah)" },
+    { p:[26, EL_GF+5.5, 22],       l:[26, EL_GF+4.8, 6],       txt:"V3 Tour: Private Family Living Room -> Extended 4'-9\" West Rear OPEN" },
+    { p:[36, EL_FF+5.5, 36],       l:[18, EL_FF+5.0, 20],      txt:"V3 Tour: Huge ~780 sf Private First Floor Open Terrace" },
+    { p:[38, EL_FF+5.5, 16],       l:[16, EL_FF+6.0, 10],      txt:"V3 Tour: Rear Patio Cutout, NW Bath & External Stairs to Solar Roof" },
+    { p:[13, EL_ROOF+5.5, 6],      l:[13, EL_ROOF+7.0, 26],    txt:"V3 Tour: Under 8.40 kW Shadow-Free True-South Solar Pergola" },
+    { p:[54, 46, 56],              l:[25, 20, 20],             txt:"V3 Tour: Aerial View — 2-Storey South Wing, 780 sf Terrace & South Solar" }
+  ];
+  tourPosCurve = new THREE.CatmullRomCurve3(stops.map(s => new THREE.Vector3(...s.p)));
+  tourLookCurve = new THREE.CatmullRomCurve3(stops.map(s => new THREE.Vector3(...s.l)));
+  tourPosCurve.stops = stops;
+}
+
+function toggleTour() {
+  if (tourActive) stopTour();
+  else { setSlice('all'); tourActive = true; tourT = 0; tween = null;
+    document.getElementById("btn-tour").classList.add("active"); document.getElementById("btn-tour").textContent = "■ Stop Guided Tour"; }
+}
+function stopTour() { tourActive = false; document.getElementById("btn-tour").classList.remove("active"); document.getElementById("btn-tour").textContent = "▶ Guided 3D Tour"; }
+
+function drawMiniMap() {
+  const c = document.getElementById("minimap"), ctx = c.getContext("2d");
+  const W = c.width, H = c.height, pad = 10;
+  ctx.clearRect(0, 0, W, H);
+  const sx = (W - 2*pad) / PLOT_W, sy = (H - 2*pad) / PLOT_D;
+  const mx = x => pad + x * sx, my = yP => H - pad - yP * sy;
+
+  let fl = camera.position.y > EL_ROOF - 2 ? 2 : (camera.position.y > EL_FF - 2 ? 1 : 0);
+  document.getElementById("mm-floor").textContent = fl === 0 ? "V3 Mini-Map — Ground Floor" : (fl === 1 ? "V3 Mini-Map — First Floor" : "V3 Mini-Map — Solar Roof");
+
+  ctx.fillStyle = "#1E293B"; ctx.fillRect(mx(0), my(PLOT_D), PLOT_W*sx, PLOT_D*sy);
+  ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 1.2; ctx.strokeRect(mx(0), my(PLOT_D), PLOT_W*sx, PLOT_D*sy);
+
+  ctx.fillStyle = "rgba(56,189,248,0.22)";
+  ctx.fillRect(mx(0.75), my(Y_WBOUND_IN), 5.0*sx, (Y_WBOUND_IN - Y_FOPEN_END)*sy);
+  ctx.fillRect(mx(X_W1_END), my(Y_WBOUND_IN), 29.5*sx, 4.75*sy);
+
+  ctx.strokeStyle = "rgba(226,232,240,0.45)"; ctx.lineWidth = 0.8;
+  const box = (x0, x1, y0, y1, fill) => {
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(mx(x0), my(y1), (x1-x0)*sx, (y1-y0)*sy); }
+    ctx.strokeRect(mx(x0), my(y1), (x1-x0)*sx, (y1-y0)*sy);
+  };
+  if (fl === 2) {
+    box(X_SWALL_IN, X_L_END, Y_GWALL_IN + 1, Y_GWALL_IN + 28, "rgba(30,64,175,0.8)");
+    box(X_FF_ROOM_ST, X_NORTH_END, Y_EBOUND_IN, Y_EROOM_END, "rgba(148,163,184,0.45)");
+    box(X_FF_BATH_ST, X_NORTH_END, Y_MUMTY_ST, Y_RBAY_END, "rgba(148,163,184,0.5)");
+  } else if (fl === 1) {
+    box(X_SWALL_IN, X_L_END, Y_GWALL_IN, Y_WBOUND_IN, "rgba(248,250,252,0.18)");
+    box(X_W1_END, X_FF_BATH_ST, Y_EBOUND_IN, Y_RBAY_END, "rgba(251,191,36,0.22)");
+    box(X_FF_ROOM_ST, X_NORTH_END, Y_EBOUND_IN, Y_EROOM_END, "rgba(248,250,252,0.25)");
+    box(X_FF_BATH_ST, X_NORTH_END, Y_MUMTY_ST, Y_MUMTY_END, "rgba(148,163,184,0.35)");
+    box(X_FF_BATH_ST, X_NORTH_END, Y_BATH2_ST, Y_RBAY_END, "rgba(56,189,248,0.35)");
+  } else {
+    box(X_SWALL_IN, X_L_END, Y_GWALL_IN, Y_GUEST_END, "rgba(245,158,11,0.30)");
+    box(X_SWALL_IN, X_L_END, Y_KWALL_IN, Y_WBOUND_IN);
+    box(X_W1_END, X_C_END, Y_LIV_ST, Y_RBAY_END);
+    box(X_W2_END, X_BED2_END, Y_BED2_ST, Y_RBAY_END);
+    box(X_W2_END, X_NORTH_END, Y_EBOUND_IN, Y_PORCH_END, "rgba(148,163,184,0.2)");
+  }
+  ctx.fillStyle = "#93C5FD"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("W", W/2, 9); ctx.fillText("E", W/2, H - 2);
+  ctx.fillText("S", 5, H/2 + 3); ctx.fillStyle = "#F87171"; ctx.fillText("N", W - 5, H/2 + 3);
+
+  const cx = Math.max(0, Math.min(PLOT_W, camera.position.x));
+  const cyP = Math.max(0, Math.min(PLOT_D, PLOT_D - camera.position.z));
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const px = mx(cx), py = my(cyP);
+  ctx.strokeStyle = "#F59E0B"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + dir.x*16, py + dir.z*16); ctx.stroke();
+  ctx.fillStyle = "#F59E0B"; ctx.beginPath(); ctx.arc(px, py, 3.8, 0, Math.PI * 2); ctx.fill();
+}
+
+function initApp() {
+  orbit.target = new THREE.Vector3(25, 11, 22);
+  walk.pos = new THREE.Vector3(36.0, EL_GF + 5.5, planZ(3.5));
+
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x88C6F2); scene.fog = new THREE.Fog(0xA6D4F4, 130, 310);
+  camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 500);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById("canvas-container").appendChild(renderer.domElement);
+
+  hemiLight = new THREE.HemisphereLight(0xDFF2FF, 0x9E8D70, 0.72); scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xFFF6E0, 1.15); sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048; sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 260;
+  const d = 62; sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d; sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+  sunLight.shadow.bias = -0.0005; scene.add(sunLight);
+
+  const ptGF = new THREE.PointLight(0xFFEBD0, 0.45, 55); ptGF.position.set(24, EL_GF + 9.0, planZ(22)); scene.add(ptGF);
+  const ptFF = new THREE.PointLight(0xFFEBD0, 0.4, 45); ptFF.position.set(13, EL_FF + 9.0, planZ(22)); scene.add(ptFF);
+
+  initMaterials();
+  grpContext = new THREE.Group(); scene.add(grpContext);
+  grpNeighbors = new THREE.Group(); scene.add(grpNeighbors);
+  grpGF = new THREE.Group(); scene.add(grpGF);
+  grpFF = new THREE.Group(); scene.add(grpFF);
+  grpRoof = new THREE.Group(); scene.add(grpRoof);
+  grpVent = new THREE.Group(); scene.add(grpVent);
+
+  buildContext(); buildGroundFloor(); buildFirstFloor(); buildSolarRoof(); buildVentilationStreams();
+  initTourCurves(); updateSun(10.5);
+
+  const dom = renderer.domElement;
+  dom.addEventListener("contextmenu", e => e.preventDefault());
+  dom.addEventListener("mousedown", e => {
+    stopTour(); tween = null;
+    if (navMode === 'orbit') { orbit.dragging = true; orbit.panning = (e.button === 2 || e.shiftKey); orbit.lastX = e.clientX; orbit.lastY = e.clientY; }
+    else { walk.dragging = true; walk.lastX = e.clientX; walk.lastY = e.clientY; }
+  });
+  window.addEventListener("mouseup", () => { orbit.dragging = false; walk.dragging = false; });
+  window.addEventListener("mousemove", e => {
+    if (navMode === 'orbit' && orbit.dragging) {
+      const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY; orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+      if (orbit.panning) {
+        const right = new THREE.Vector3().crossVectors(camera.getWorldDirection(new THREE.Vector3()), new THREE.Vector3(0,1,0)).normalize();
+        orbit.target.addScaledVector(right, -dx * orbit.radius * 0.0012);
+        orbit.target.y = Math.max(0, Math.min(38, orbit.target.y + dy * orbit.radius * 0.0012));
+      } else { orbit.theta -= dx * 0.0065; orbit.phi = Math.max(0.12, Math.min(1.52, orbit.phi - dy * 0.0065)); }
+    } else if (navMode === 'walk' && walk.dragging) {
+      const dx = e.clientX - walk.lastX, dy = e.clientY - walk.lastY; walk.lastX = e.clientX; walk.lastY = e.clientY;
+      walk.yaw -= dx * 0.0045; walk.pitch = Math.max(-1.1, Math.min(1.1, walk.pitch - dy * 0.0045));
+    }
+  });
+  dom.addEventListener("wheel", e => {
+    e.preventDefault(); stopTour(); tween = null;
+    if (navMode === 'orbit') orbit.radius = Math.max(14, Math.min(160, orbit.radius * (1 + e.deltaY * 0.001)));
+    else { const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)); walk.pos.addScaledVector(fwd, -e.deltaY * 0.015); }
+  }, { passive: false });
+
+  window.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase(); walk.keys[k] = true;
+    if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { stopTour(); tween = null; if (navMode !== 'walk') setNavMode('walk'); }
+    if (k === '1') { walk.floorLevel = 0; walk.pos.y = EL_GF + 5.5; document.getElementById("room-banner").textContent = "V3 Walkthrough — Ground Floor"; }
+    if (k === '2') { walk.floorLevel = 1; walk.pos.y = EL_FF + 5.5; document.getElementById("room-banner").textContent = "V3 Walkthrough — First Floor (780 sf Open Terrace)"; }
+    if (k === '3') { walk.floorLevel = 2; walk.pos.y = EL_ROOF + 5.5; document.getElementById("room-banner").textContent = "V3 Walkthrough — South Wing Solar Roof"; }
+  });
+  window.addEventListener("keyup", e => { walk.keys[e.key.toLowerCase()] = false; });
+  window.addEventListener("resize", () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+  document.getElementById("loading").style.display = "none";
+
+  let prev = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    if (ventVisible) {
+      for (const vp of ventParticles) {
+        vp.t = (vp.t + dt * 0.16) % 1.0;
+        const pos = vp.curve.getPointAt(vp.t), nxt = vp.curve.getPointAt((vp.t + 0.015) % 1.0);
+        vp.mesh.position.copy(pos); vp.mesh.lookAt(nxt);
+      }
+    }
+    if (tourActive) {
+      tourT = (tourT + dt * 0.022) % 1.0;
+      camera.position.copy(tourPosCurve.getPointAt(tourT)); camera.lookAt(tourLookCurve.getPointAt(tourT));
+      const idx = Math.min(tourPosCurve.stops.length - 1, Math.floor(tourT * tourPosCurve.stops.length));
+      document.getElementById("room-banner").textContent = tourPosCurve.stops[idx].txt;
+    } else if (tween) {
+      tween.t += dt / tween.dur;
+      const k = Math.min(1, tween.t), ease = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+      if (tween.type === 'orbit') {
+        orbit.target.lerpVectors(tween.fromT, tween.toT, ease);
+        orbit.radius = tween.fromR + (tween.toR - tween.fromR) * ease;
+        orbit.theta  = tween.fromTh + (tween.toTh - tween.fromTh) * ease;
+        orbit.phi    = tween.fromPh + (tween.toPh - tween.fromPh) * ease;
+      } else {
+        walk.pos.lerpVectors(tween.fromP, tween.toP, ease);
+        walk.yaw = tween.fromYaw + (tween.toYaw - tween.fromYaw) * ease;
+        walk.pitch = tween.fromPitch + (tween.toPitch - tween.fromPitch) * ease;
+      }
+      if (k >= 1) tween = null;
+    }
+    if (!tourActive) {
+      if (navMode === 'orbit') {
+        camera.position.set(
+          orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+          orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+          orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.target);
+      } else {
+        const spd = 14.0 * dt;
+        const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));
+        const rgt = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw));
+        if (walk.keys['w'] || walk.keys['arrowup'])    walk.pos.addScaledVector(fwd, spd);
+        if (walk.keys['s'] || walk.keys['arrowdown'])  walk.pos.addScaledVector(fwd, -spd);
+        if (walk.keys['d'] || walk.keys['arrowright']) walk.pos.addScaledVector(rgt, spd);
+        if (walk.keys['a'] || walk.keys['arrowleft'])  walk.pos.addScaledVector(rgt, -spd);
+        if (walk.keys['e'] || walk.keys['pageup'])     walk.pos.y += spd * 0.7;
+        if (walk.keys['q'] || walk.keys['pagedown'])   walk.pos.y = Math.max(EL_GF + 3.5, walk.pos.y - spd * 0.7);
+        walk.pos.x = Math.max(-18, Math.min(68, walk.pos.x)); walk.pos.z = Math.max(-12, Math.min(72, walk.pos.z));
+        camera.position.copy(walk.pos);
+        camera.lookAt(walk.pos.clone().add(new THREE.Vector3(-Math.sin(walk.yaw)*Math.cos(walk.pitch), Math.sin(walk.pitch), -Math.cos(walk.yaw)*Math.cos(walk.pitch))));
+      }
+    }
+    drawMiniMap(); renderer.render(scene, camera);
+  }
+  animate(performance.now());
+}
+</script>
+</body>
+</html>
